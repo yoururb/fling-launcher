@@ -1,4 +1,4 @@
-"""Persistent profile and application settings storage (~/.config/fling-launcher/)."""
+"""Persistent profile and application settings storage (XDG config directory)."""
 
 from __future__ import annotations
 
@@ -7,17 +7,18 @@ from pathlib import Path
 from typing import Optional
 
 from .models import AppSettings, LaunchProfile
+from .paths import get_config_dir, get_profiles_file, get_settings_file
 
-DEFAULT_CONFIG_DIR = Path.home() / ".config/fling-launcher"
-DEFAULT_PROFILES_FILE = DEFAULT_CONFIG_DIR / "profiles.json"
-DEFAULT_SETTINGS_FILE = DEFAULT_CONFIG_DIR / "settings.json"
+DEFAULT_CONFIG_DIR = get_config_dir()
+DEFAULT_PROFILES_FILE = get_profiles_file()
+DEFAULT_SETTINGS_FILE = get_settings_file()
 
 
 class ProfileStore:
     """Loads and saves Trainer <-> Game launch profiles."""
 
-    def __init__(self, path: Path = DEFAULT_PROFILES_FILE) -> None:
-        self.path = path
+    def __init__(self, path: Optional[Path] = None) -> None:
+        self.path = get_profiles_file() if path is None else path
         self.profiles: list[LaunchProfile] = []
         self.load()
 
@@ -81,8 +82,8 @@ class ProfileStore:
 class SettingsStore:
     """Loads and saves application-wide preferences (theme, UI style, launch defaults)."""
 
-    def __init__(self, path: Path = DEFAULT_SETTINGS_FILE) -> None:
-        self.path = path
+    def __init__(self, path: Optional[Path] = None) -> None:
+        self.path = get_settings_file() if path is None else path
         self.settings: AppSettings = AppSettings()
         self.load()
 

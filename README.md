@@ -27,10 +27,10 @@
   - Automatically extracts `.zip`, `.rar`, and `.7z` archives into `~/.local/share/fling-launcher/trainers/` with safe path-traversal checks and multi-executable selection.
   - Parses FLiNG filename metadata (game title, supported version, cheat count) and auto-matches installed Steam games.
 - **Automatic Steam & Proton Discovery**
-  - Scans all configured Steam library folders (`libraryfolders.vdf`), `appmanifest_*.acf`, Non-Steam shortcuts (`shortcuts.vdf`), `CompatToolMapping`, and `compatdata/<appid>/config_info`.
-  - Automatically detects installed Valve Proton and custom compatibility tools (such as GE-Proton).
+  - Scans native, XDG (`$XDG_DATA_HOME/Steam`), Flatpak, and Snap Steam installations, all library folders (`libraryfolders.vdf`), `appmanifest_*.acf`, Non-Steam shortcuts (`shortcuts.vdf`), `CompatToolMapping`, and `compatdata/<appid>/config_info`.
+  - Automatically detects installed Valve Proton and custom compatibility tools (such as GE-Proton) across user and system `compatibilitytools.d` directories.
 - **Live Wineserver & Prefix Matching**
-  - Launches Steam games via Steam (`steam://rungameid/<appid>`), discovers the active Proton `wineserver` in `/proc`, mirrors its sync protocol environment variables (`fsync`/`esync`/`ntsync`), and runs the trainer inside that exact prefix (or optionally via `protontricks-launch`).
+  - Launches Steam games via native Steam, Flatpak Steam (`flatpak run com.valvesoftware.Steam`), or `xdg-open`, discovers the active Proton `wineserver` in `/proc`, mirrors its sync protocol environment variables (`fsync`/`esync`/`ntsync`), and runs the trainer inside that exact prefix (or optionally via `protontricks-launch`).
   - Includes **Trainer Only** mode to attach to a game that is already running, plus duplicate-launch protection.
   - Assigns trainers a dedicated `WM_CLASS` (`steam_app_fling_trainer`) so Linux docks display them as their own icon rather than grouping them under the game window.
 - **One-Click `.NET` Runtime Installer**
@@ -40,8 +40,8 @@
 - **Optional Steam Launch Option (`fling-wrap %command%`)**
   - Add `fling-wrap %command%` to a Steam game's Launch Options to have Steam/Proton automatically co-launch the paired trainer inside Pressure Vessel via `PROTON_REMOTE_DEBUG_CMD`.
 - **Built-In Settings Tab & Theme Switcher**
-  - Live **System / Light / Dark** color scheme switching and two distinct interface styles: **Liquid Glass** (floating translucent cards and pill controls) and **Breeze** (KDE-inspired flat surfaces, 1px hairline borders, and Breeze Blue accents).
-  - Persistent defaults for new pairings stored in `~/.config/fling-launcher/settings.json`.
+  - Live **System / Light / Dark** color scheme switching, two distinct interface styles (**Liquid Glass** and **Breeze**), and a **Show Window Controls** toggle (on by default for GNOME/KDE/XFCE/SteamOS Desktop, optional to hide on tiling window managers; `Ctrl+Q` always quits).
+  - Persistent settings and profiles follow the XDG Base Directory Specification (`$XDG_CONFIG_HOME/fling-launcher` and `$XDG_DATA_HOME/fling-launcher`, defaulting to `~/.config/fling-launcher` and `~/.local/share/fling-launcher`).
 
 ---
 

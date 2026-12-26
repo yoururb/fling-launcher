@@ -250,8 +250,11 @@ class CustomGameDialog(Adw.Dialog):
         dialog.set_filters(filters)
 
         games_dir = Path.home() / "Games"
-        if games_dir.is_dir():
-            dialog.set_initial_folder(Gio.File.new_for_path(str(games_dir)))
+        try:
+            if games_dir.is_dir():
+                dialog.set_initial_folder(Gio.File.new_for_path(str(games_dir)))
+        except OSError:
+            pass
 
         def on_done(dlg: Gtk.FileDialog, res: Gio.AsyncResult) -> None:
             try:

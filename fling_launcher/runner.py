@@ -14,9 +14,17 @@ from pathlib import Path
 from typing import Callable, Optional
 
 from .models import LaunchProfile, ProtonInstallation, SteamGame
+from .paths import (
+    build_subprocess_env,
+    get_last_launch_log,
+    get_prefixes_dir,
+    resolve_default_wine_prefix,
+)
 from .steam import (
     discover_steam_games,
+    find_steam_roots,
     get_primary_steam_root,
+    is_flatpak_steam_root,
     load_compat_tool_mapping,
     resolve_proton_for_game,
 )
@@ -25,9 +33,65 @@ from .trainers import stage_trainer_in_home
 LogCallback = Callable[[str], None]
 StateCallback = Callable[[str, str], None]  # (state_code, human_message)
 
-DEFAULT_PREFIXES_DIR = Path.home() / ".local/share/fling-launcher/prefixes"
-LAST_LAUNCH_LOG = Path.home() / ".local/share/fling-launcher/last_launch.log"
+DEFAULT_PREFIXES_DIR = get_prefixes_dir()
+LAST_LAUNCH_LOG = get_last_launch_log()
 FLING_DOTNET_VERBS = ("dotnet48", "wininet", "vcrun2019")
+FLATPAK_STEAM_APP_ID = "com.valvesoftware.Steam"
+
+
+def is_flatpak_steam_installed(flatpak_bin: Optional[str] = None) -> bool:
+    """Return True if Flatpak Steam (`com.valvesoftware.Steam`) is installed."""
+    fp = flatpak_bin or shutil.which("flatpak")
+    if not fp:
+        return False
+    try:
+        res = subprocess.run(
+            [fp, "info", FLATPAK_STEAM_APP_ID],
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+            timeout=5,
+            check=False,
+        )
+        return res.returncode == 0
+    except (OSError, subprocess.SubprocessError):
+        return False
+
+
+def build_steam_launch_command(
+    appid: int,
+    steam_root: Optional[Path] = None,
+    *,
+    which: Callable[[str], Optional[str]] = shutil.which,
+    flatpak_steam_checker: Optional[Callable[[str], bool]] = None,
+) -> tuple[list[str], str]:
+    """Return `(command, method)` to launch a Steam game via native Steam, Flatpak Steam, or xdg-open."""
+    uri = f"steam://rungameid/{appid}"
+    check_flatpak = flatpak_steam_checker or is_flatpak_steam_installed
+
+    flatpak_bin = which("flatpak")
+    steam_bin = which("steam")
+    xdg_open_bin = which("xdg-open")
+
+    if is_flatpak_steam_root(steam_root):
+        if flatpak_bin and check_flatpak(flatpak_bin):
+            return [flatpak_bin, "run", FLATPAK_STEAM_APP_ID, uri], "flatpak"
+        if xdg_open_bin:
+            return [xdg_open_bin, uri], "xdg-open"
+        raise RuntimeError(
+            "Flatpak Steam library detected, but neither 'flatpak' (with com.valvesoftware.Steam) "
+            "nor 'xdg-open' is available to launch the game."
+        )
+
+    if steam_bin:
+        return [steam_bin, uri], "steam"
+    if flatpak_bin and check_flatpak(flatpak_bin):
+        return [flatpak_bin, "run", FLATPAK_STEAM_APP_ID, uri], "flatpak"
+    if xdg_open_bin:
+        return [xdg_open_bin, uri], "xdg-open"
+
+    raise RuntimeError(
+        "Could not launch Steam game: neither 'steam', Flatpak Steam, nor 'xdg-open' was found in PATH."
+    )
 
 
 def check_prefix_has_dotnet(prefix_path: Optional[Path]) -> bool:
@@ -339,7 +403,7 @@ def build_trainer_command_for_steam(
     live_ws: Optional[LiveWineserver] = None,
 ) -> tuple[list[str], dict[str, str]]:
     """Build the command and environment to launch a trainer inside a Steam game's Proton prefix."""
-    env = os.environ.copy()
+    env = build_subprocess_env()
     env["FLING_LAUNCHER_TRAINER"] = "1"
     env["FLING_LAUNCHER_TRAINER_PATH"] = str(trainer_exe.resolve())
     # Always capture real Wine errors instead of Proton's silent WINEDEBUG=-all
@@ -432,12 +496,12 @@ def build_custom_game_commands(
     if profile.custom_prefix_path.strip():
         base_prefix = Path(profile.custom_prefix_path).expanduser().resolve()
     elif profile.runner == "wine":
-        base_prefix = Path.home() / ".wine"
+        base_prefix = resolve_default_wine_prefix()
     else:
-        base_prefix = DEFAULT_PREFIXES_DIR / f"custom-{profile.id}"
+        base_prefix = get_prefixes_dir() / f"custom-{profile.id}"
 
     base_prefix.mkdir(parents=True, exist_ok=True)
-    env = os.environ.copy()
+    env = build_subprocess_env()
     env.update(profile.extra_env)
 
     # System Wine mode
@@ -511,8 +575,9 @@ class LaunchSession:
         timestamp = time.strftime("%H:%M:%S")
         line = f"[{timestamp}] {message}"
         try:
-            LAST_LAUNCH_LOG.parent.mkdir(parents=True, exist_ok=True)
-            with LAST_LAUNCH_LOG.open("a", encoding="utf-8") as f:
+            log_path = get_last_launch_log()
+            log_path.parent.mkdir(parents=True, exist_ok=True)
+            with log_path.open("a", encoding="utf-8") as f:
                 f.write(line + "\n")
         except OSError:
             pass
@@ -532,8 +597,9 @@ class LaunchSession:
     def start(self, trainer_only: bool = False) -> None:
         self._cancel_event.clear()
         try:
-            LAST_LAUNCH_LOG.parent.mkdir(parents=True, exist_ok=True)
-            LAST_LAUNCH_LOG.write_text("", encoding="utf-8")
+            log_path = get_last_launch_log()
+            log_path.parent.mkdir(parents=True, exist_ok=True)
+            log_path.write_text("", encoding="utf-8")
         except OSError:
             pass
         self._worker_thread = threading.Thread(
@@ -671,12 +737,34 @@ class LaunchSession:
                 with _LAUNCHING_TRAINERS_LOCK:
                     _LAUNCHING_TRAINERS.discard(trainer_key)
 
+    def _resolve_target_steam_root(self) -> Optional[Path]:
+        """Resolve the Steam root matching this profile (handling native + Flatpak installs)."""
+        roots = find_steam_roots()
+        hint_paths = [
+            Path(p).expanduser()
+            for p in (self.profile.steam_library_path, self.profile.steam_compatdata_path)
+            if p
+        ]
+        for hint in hint_paths:
+            if is_flatpak_steam_root(hint):
+                for root in roots:
+                    if is_flatpak_steam_root(root):
+                        return root
+            try:
+                resolved_hint = hint.resolve()
+            except OSError:
+                resolved_hint = hint
+            for root in roots:
+                if resolved_hint == root or root in resolved_hint.parents:
+                    return root
+        return roots[0] if roots else None
+
     def _run_steam(self, trainer_exe: Path, trainer_only: bool) -> None:
         if not self.profile.steam_appid:
             raise ValueError("No Steam game selected.")
 
         appid = int(self.profile.steam_appid)
-        steam_root = get_primary_steam_root()
+        steam_root = self._resolve_target_steam_root()
         if steam_root is None:
             raise RuntimeError("Steam installation directory not found.")
 
@@ -722,21 +810,21 @@ class LaunchSession:
                     f"Game wineserver already running (PID {live_ws.pid}); skipping Steam launch."
                 )
             else:
-                self._set_state("launching_game", f"Launching {self.profile.game_name} via Steam…")
-                steam_bin = shutil.which("steam")
-                uri = f"steam://rungameid/{appid}"
-                if steam_bin:
-                    self._log(f"Launching Steam game: {steam_bin} {uri}")
-                    subprocess.Popen(
-                        [steam_bin, uri],
-                        stdout=subprocess.DEVNULL,
-                        stderr=subprocess.DEVNULL,
-                        start_new_session=True,
+                if is_steam_game_active(appid=appid, prefix_path=prefix_path):
+                    self._log(
+                        f"Steam game session for AppID {appid} is already starting/running; skipping duplicate Steam launch."
                     )
                 else:
-                    self._log(f"Launching Steam URI via xdg-open: {uri}")
+                    self._set_state(
+                        "launching_game", f"Launching {self.profile.game_name} via Steam…"
+                    )
+                    launch_cmd, method = build_steam_launch_command(
+                        appid=appid, steam_root=steam_root
+                    )
+                    self._log(f"Launching Steam game ({method}): {shlex.join(launch_cmd)}")
                     subprocess.Popen(
-                        ["xdg-open", uri],
+                        launch_cmd,
+                        env=build_subprocess_env(),
                         stdout=subprocess.DEVNULL,
                         stderr=subprocess.DEVNULL,
                         start_new_session=True,
@@ -1033,8 +1121,9 @@ class DependencyInstallSession:
         ts = time.strftime("%H:%M:%S")
         line = f"[{ts}] {message}"
         try:
-            LAST_LAUNCH_LOG.parent.mkdir(parents=True, exist_ok=True)
-            with LAST_LAUNCH_LOG.open("a", encoding="utf-8") as f:
+            log_path = get_last_launch_log()
+            log_path.parent.mkdir(parents=True, exist_ok=True)
+            with log_path.open("a", encoding="utf-8") as f:
                 f.write(line + "\n")
         except OSError:
             pass
@@ -1047,8 +1136,9 @@ class DependencyInstallSession:
     def start(self) -> None:
         self._cancelled = False
         try:
-            LAST_LAUNCH_LOG.parent.mkdir(parents=True, exist_ok=True)
-            LAST_LAUNCH_LOG.write_text("", encoding="utf-8")
+            log_path = get_last_launch_log()
+            log_path.parent.mkdir(parents=True, exist_ok=True)
+            log_path.write_text("", encoding="utf-8")
         except OSError:
             pass
         self._thread = threading.Thread(
@@ -1077,7 +1167,7 @@ class DependencyInstallSession:
                     "'winetricks' is not installed or not found in PATH. Install winetricks from your distro packages."
                 )
 
-            env = os.environ.copy()
+            env = build_subprocess_env()
             env.pop("WINEARCH", None)
             env["WINETRICKS_LATEST_VERSION_CHECK"] = "disabled"
 
@@ -1138,16 +1228,17 @@ class DependencyInstallSession:
                     lib_paths.append(env["LD_LIBRARY_PATH"])
                 env["LD_LIBRARY_PATH"] = os.pathsep.join(lib_paths)
                 env["PATH"] = os.pathsep.join([str(dist / "bin"), env.get("PATH", "")])
-                env.setdefault("WINEFSYNC", "1")
+                if env.get("PROTON_NO_FSYNC") != "1" and "WINENTSYNC" not in env:
+                    env.setdefault("WINEFSYNC", "1")
                 self._log(f"Target Steam prefix: {pfx}")
                 self._log(f"Using Proton wine: {proton.name} ({proton.wine_bin})")
             else:
                 if self.profile.custom_prefix_path.strip():
                     base = Path(self.profile.custom_prefix_path).expanduser().resolve()
                 elif self.profile.runner == "wine":
-                    base = Path.home() / ".wine"
+                    base = resolve_default_wine_prefix(env=env)
                 else:
-                    base = DEFAULT_PREFIXES_DIR / f"custom-{self.profile.id}"
+                    base = get_prefixes_dir() / f"custom-{self.profile.id}"
                 pfx = base if self.profile.runner == "wine" else (base / "pfx")
                 pfx.mkdir(parents=True, exist_ok=True)
                 env["WINEPREFIX"] = str(pfx)

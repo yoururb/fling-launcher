@@ -13,6 +13,7 @@ from pathlib import Path
 from typing import Iterable, Optional
 
 from .models import SteamGame, TrainerMetadata
+from .paths import get_trainers_cache_dir
 
 SUPPORTED_ARCHIVE_EXTS = {".zip", ".rar", ".7z"}
 SUPPORTED_TRAINER_EXTS = {".exe", ".zip", ".rar", ".7z"}
@@ -27,7 +28,7 @@ IGNORED_EXE_NAMES = {
     "vc_redist.x86.exe",
 }
 
-TRAINERS_CACHE_DIR = Path.home() / ".local/share/fling-launcher/trainers"
+TRAINERS_CACHE_DIR = get_trainers_cache_dir()
 
 
 def parse_fling_filename(filename: str) -> tuple[str, Optional[str], Optional[int]]:
@@ -170,8 +171,11 @@ def _rank_trainer_exe(path: Path) -> tuple[int, int, str]:
     return (is_trainer, depth, name)
 
 
-def stage_trainer_in_home(exe_path: Path, cache_root: Path = TRAINERS_CACHE_DIR) -> Path:
+def stage_trainer_in_home(
+    exe_path: Path, cache_root: Optional[Path] = None
+) -> Path:
     """Ensure the trainer .exe lives inside $HOME so Steam's Pressure Vessel can always access it."""
+    target_cache = get_trainers_cache_dir() if cache_root is None else cache_root
     home = Path.home().resolve()
     resolved = exe_path.resolve()
     try:
@@ -180,7 +184,7 @@ def stage_trainer_in_home(exe_path: Path, cache_root: Path = TRAINERS_CACHE_DIR)
     except ValueError:
         pass
 
-    dest_dir = cache_root / f"{_safe_slug(resolved.stem)}-{_file_fingerprint(resolved)}"
+    dest_dir = target_cache / f"{_safe_slug(resolved.stem)}-{_file_fingerprint(resolved)}"
     dest_dir.mkdir(parents=True, exist_ok=True)
     dest_exe = dest_dir / resolved.name
     if not dest_exe.is_file() or dest_exe.stat().st_size != resolved.stat().st_size:
@@ -190,10 +194,11 @@ def stage_trainer_in_home(exe_path: Path, cache_root: Path = TRAINERS_CACHE_DIR)
 
 def inspect_trainer_path(
     source_path: Path,
-    cache_root: Path = TRAINERS_CACHE_DIR,
+    cache_root: Optional[Path] = None,
     stage_outside_home: bool = True,
 ) -> TrainerMetadata:
     """Inspect a selected trainer (.exe or .zip/.rar/.7z), extract if needed, and parse metadata."""
+    target_cache = get_trainers_cache_dir() if cache_root is None else cache_root
     source = source_path.expanduser().resolve()
     if not source.is_file():
         raise FileNotFoundError(f"Trainer file not found: {source}")
@@ -209,7 +214,7 @@ def inspect_trainer_path(
 
     if ext in SUPPORTED_ARCHIVE_EXTS:
         fp = _file_fingerprint(source)
-        extracted_dir = cache_root / f"{_safe_slug(source.stem)}-{fp}"
+        extracted_dir = target_cache / f"{_safe_slug(source.stem)}-{fp}"
         marker = extracted_dir / ".extracted_ok"
         if not marker.is_file():
             if extracted_dir.exists():
@@ -231,7 +236,7 @@ def inspect_trainer_path(
         available_exes.sort(key=_rank_trainer_exe)
         exe_path = available_exes[0]
     else:
-        exe_path = stage_trainer_in_home(source, cache_root) if stage_outside_home else source
+        exe_path = stage_trainer_in_home(source, target_cache) if stage_outside_home else source
         available_exes = [exe_path]
 
     detected_game, version, cheat_count = parse_fling_filename(exe_path.name)

@@ -22,15 +22,23 @@ from ..models import (
     TrainerMetadata,
     UiStyle,
 )
+from ..paths import (
+    get_config_dir,
+    get_data_dir,
+    get_default_bin_dir,
+    get_original_gtk_theme,
+    get_prefixes_dir,
+    resolve_default_wine_prefix,
+    resolve_downloads_dir,
+)
 from ..runner import (
     DependencyInstallSession,
-    LAST_LAUNCH_LOG,
     LaunchSession,
     check_prefix_has_dotnet,
     is_trainer_already_active,
 )
 from ..steam import discover_steam_games, get_primary_steam_root
-from ..store import DEFAULT_CONFIG_DIR, ProfileStore, SettingsStore
+from ..store import ProfileStore, SettingsStore
 from ..trainers import (
     SUPPORTED_TRAINER_EXTS,
     find_best_matching_games,
@@ -75,11 +83,11 @@ class MainWindow(Adw.ApplicationWindow):
         settings_store: Optional[SettingsStore] = None,
     ) -> None:
         super().__init__(application=app, title=APP_NAME)
-        self.set_decorated(False)
+        self.set_decorated(True)
         self.set_resizable(True)
         self.add_css_class("fling-window")
         self.set_default_size(1100, 760)
-        self.set_size_request(760, 540)
+        self.set_size_request(780, 540)
 
         self._store = ProfileStore()
         self._settings_store = settings_store or SettingsStore()
@@ -147,6 +155,23 @@ class MainWindow(Adw.ApplicationWindow):
         self._shell_paned.set_margin_bottom(margin)
         self._shell_paned.set_margin_start(margin)
         self._shell_paned.set_margin_end(margin)
+        self._sync_window_controls_visibility()
+
+    def _sync_window_controls_visibility(self) -> None:
+        """Show native window controls (or a fallback close button) when enabled in settings."""
+        show = self._settings_store.settings.show_window_controls
+        if not show:
+            self._start_window_controls.set_visible(False)
+            self._end_window_controls.set_visible(False)
+            self._fallback_close_btn.set_visible(False)
+            return
+
+        start_empty = self._start_window_controls.get_empty()
+        end_empty = self._end_window_controls.get_empty()
+        self._start_window_controls.set_visible(not start_empty)
+        self._end_window_controls.set_visible(not end_empty)
+        # Guarantee a visible close button even when the desktop decoration-layout is empty
+        self._fallback_close_btn.set_visible(start_empty and end_empty)
 
     # ------------------------------------------------------------------
     # Standalone Pairings Liquid Glass Card
@@ -158,10 +183,17 @@ class MainWindow(Adw.ApplicationWindow):
         pairings_card.set_vexpand(True)
         pairings_card.set_overflow(Gtk.Overflow.HIDDEN)
 
-        # Draggable header strip (no OS window decoration chrome)
+        # Draggable header strip (includes start-side window controls on left-button desktops)
         drag_handle = Gtk.WindowHandle()
         card_header = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
         card_header.add_css_class("pairings-card-header")
+
+        self._start_window_controls = Gtk.WindowControls.new(Gtk.PackType.START)
+        self._start_window_controls.set_valign(Gtk.Align.CENTER)
+        self._start_window_controls.connect(
+            "notify::empty", lambda *_: self._sync_window_controls_visibility()
+        )
+        card_header.append(self._start_window_controls)
 
         title_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=1)
         title_box.set_hexpand(True)
@@ -239,12 +271,12 @@ class MainWindow(Adw.ApplicationWindow):
     def _build_content(self) -> None:
         workspace_card = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=0)
         workspace_card.add_css_class("workspace-card")
-        workspace_card.set_size_request(460, -1)
+        workspace_card.set_size_request(520, -1)
         workspace_card.set_hexpand(True)
         workspace_card.set_vexpand(True)
         workspace_card.set_overflow(Gtk.Overflow.HIDDEN)
 
-        # Inline undecorated draggable header bar inside the workspace card
+        # Inline draggable header bar inside the workspace card
         drag_handle = Gtk.WindowHandle()
         header_box = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=10)
         header_box.add_css_class("workspace-header")
@@ -254,6 +286,7 @@ class MainWindow(Adw.ApplicationWindow):
 
         self._workspace_title_lbl = Gtk.Label(label=APP_NAME)
         self._workspace_title_lbl.set_xalign(0)
+        self._workspace_title_lbl.set_ellipsize(3)
         self._workspace_title_lbl.add_css_class("workspace-title")
         title_col.append(self._workspace_title_lbl)
 
@@ -308,6 +341,23 @@ class MainWindow(Adw.ApplicationWindow):
         tabs_box.append(self._settings_tab_btn)
 
         header_box.append(tabs_box)
+
+        self._end_window_controls = Gtk.WindowControls.new(Gtk.PackType.END)
+        self._end_window_controls.set_valign(Gtk.Align.CENTER)
+        self._end_window_controls.connect(
+            "notify::empty", lambda *_: self._sync_window_controls_visibility()
+        )
+        header_box.append(self._end_window_controls)
+
+        self._fallback_close_btn = Gtk.Button(
+            icon_name="window-close-symbolic", tooltip_text="Close Window"
+        )
+        self._fallback_close_btn.add_css_class("glass-icon-btn")
+        self._fallback_close_btn.add_css_class("window-close-fallback-btn")
+        self._fallback_close_btn.set_valign(Gtk.Align.CENTER)
+        self._fallback_close_btn.set_visible(False)
+        self._fallback_close_btn.connect("clicked", lambda *_: self.close())
+        header_box.append(self._fallback_close_btn)
 
         drag_handle.set_child(header_box)
         workspace_card.append(drag_handle)
@@ -690,6 +740,13 @@ class MainWindow(Adw.ApplicationWindow):
         style_row.add_suffix(style_box)
         appearance_group.add(style_row)
 
+        self._window_controls_row = Adw.SwitchRow(
+            title="Show Window Controls",
+            subtitle="Display close/minimize/maximize buttons in the header bar (disable on tiling window managers if preferred; Ctrl+Q always quits)",
+        )
+        self._window_controls_row.connect("notify::active", self._on_window_controls_changed)
+        appearance_group.add(self._window_controls_row)
+
         box.append(appearance_group)
 
         # --- Default Launch Settings Group ---
@@ -728,18 +785,19 @@ class MainWindow(Adw.ApplicationWindow):
             description="Local directories used for saved pairings, settings, extracted trainers, and launch logs.",
         )
 
+        cfg_dir = get_config_dir()
         cfg_row = Adw.ActionRow(
             title="Configuration &amp; Pairings",
-            subtitle=GLib.markup_escape_text(str(DEFAULT_CONFIG_DIR)),
+            subtitle=GLib.markup_escape_text(str(cfg_dir)),
         )
         open_cfg_btn = Gtk.Button(label="Open Folder")
         open_cfg_btn.set_valign(Gtk.Align.CENTER)
         open_cfg_btn.add_css_class("glass-pill-btn")
-        open_cfg_btn.connect("clicked", lambda *_: self._open_directory(DEFAULT_CONFIG_DIR))
+        open_cfg_btn.connect("clicked", lambda *_: self._open_directory(get_config_dir()))
         cfg_row.add_suffix(open_cfg_btn)
         storage_group.add(cfg_row)
 
-        data_dir = LAST_LAUNCH_LOG.parent
+        data_dir = get_data_dir()
         data_row = Adw.ActionRow(
             title="Extracted Trainers, Prefixes &amp; Logs",
             subtitle=GLib.markup_escape_text(str(data_dir)),
@@ -747,7 +805,7 @@ class MainWindow(Adw.ApplicationWindow):
         open_data_btn = Gtk.Button(label="Open Folder")
         open_data_btn.set_valign(Gtk.Align.CENTER)
         open_data_btn.add_css_class("glass-pill-btn")
-        open_data_btn.connect("clicked", lambda *_: self._open_directory(data_dir))
+        open_data_btn.connect("clicked", lambda *_: self._open_directory(get_data_dir()))
         data_row.add_suffix(open_data_btn)
         storage_group.add(data_row)
 
@@ -807,6 +865,7 @@ class MainWindow(Adw.ApplicationWindow):
                 btn.set_active(code == s.color_scheme)
             for code, btn in self._style_buttons.items():
                 btn.set_active(code == s.ui_style)
+            self._window_controls_row.set_active(s.show_window_controls)
             self._default_delay_row.set_value(s.default_launch_delay_seconds)
             self._default_autoclose_row.set_active(s.default_auto_close_trainer)
             self._default_stage_row.set_active(s.default_stage_trainer_in_home)
@@ -834,6 +893,12 @@ class MainWindow(Adw.ApplicationWindow):
         self._settings_store.settings.ui_style = ui_style
         self._apply_and_save_settings()
 
+    def _on_window_controls_changed(self, row: Adw.SwitchRow, _pspec: object) -> None:
+        if self._updating_ui:
+            return
+        self._settings_store.settings.show_window_controls = row.get_active()
+        self._apply_and_save_settings()
+
     def _on_default_delay_changed(self, row: Adw.SpinRow, _pspec: object) -> None:
         if self._updating_ui:
             return
@@ -855,7 +920,11 @@ class MainWindow(Adw.ApplicationWindow):
     def _open_directory(self, path: Path) -> None:
         try:
             path.mkdir(parents=True, exist_ok=True)
-            Gio.AppInfo.launch_default_for_uri(path.as_uri(), None)
+            ctx = Gio.AppLaunchContext.new()
+            orig_gtk_theme = get_original_gtk_theme()
+            if orig_gtk_theme:
+                ctx.setenv("GTK_THEME", orig_gtk_theme)
+            Gio.AppInfo.launch_default_for_uri(path.as_uri(), ctx)
         except Exception as exc:
             self._toast(f"Could not open folder: {exc}")
 
@@ -1137,7 +1206,12 @@ class MainWindow(Adw.ApplicationWindow):
             self._game_row.set_title(GLib.markup_escape_text(p.game_name or Path(p.custom_game_exe).stem))
             self._game_row.set_subtitle(GLib.markup_escape_text(f"Custom .exe • {p.custom_game_exe}"))
             self._prefix_status_row.set_visible(True)
-            pfx_display = p.custom_prefix_path or f"Auto prefix (~/.local/share/fling-launcher/prefixes/custom-{p.id})"
+            if p.custom_prefix_path:
+                pfx_display = p.custom_prefix_path
+            elif p.runner == "wine":
+                pfx_display = f"Default Wine prefix ({resolve_default_wine_prefix()})"
+            else:
+                pfx_display = f"Auto prefix ({get_prefixes_dir() / f'custom-{p.id}'})"
             self._prefix_status_row.set_subtitle(GLib.markup_escape_text(pfx_display))
             self._prefix_badge.set_label("Shared Prefix")
             self._prefix_badge.remove_css_class("warn-badge")
@@ -1215,8 +1289,10 @@ class MainWindow(Adw.ApplicationWindow):
         store.append(all_flt)
         dialog.set_filters(store)
 
-        downloads = Path.home() / "Downloads"
-        if downloads.is_dir():
+        downloads = resolve_downloads_dir(
+            GLib.get_user_special_dir(GLib.UserDirectory.DIRECTORY_DOWNLOAD)
+        )
+        if downloads is not None:
             dialog.set_initial_folder(Gio.File.new_for_path(str(downloads)))
 
         def on_done(dlg: Gtk.FileDialog, res: Gio.AsyncResult) -> None:
@@ -1360,6 +1436,15 @@ class MainWindow(Adw.ApplicationWindow):
                 and self._active_profile.runner == "protontricks"
             )
             self._proton_row.set_visible(self._active_profile.runner != "wine")
+            if self._active_profile.game_kind == "custom" and self._active_profile.custom_game_exe:
+                p = self._active_profile
+                if p.custom_prefix_path:
+                    pfx_display = p.custom_prefix_path
+                elif p.runner == "wine":
+                    pfx_display = f"Default Wine prefix ({resolve_default_wine_prefix()})"
+                else:
+                    pfx_display = f"Auto prefix ({get_prefixes_dir() / f'custom-{p.id}'})"
+                self._prefix_status_row.set_subtitle(GLib.markup_escape_text(pfx_display))
 
     def _on_proton_changed(self, row: Adw.ComboRow, _pspec: object) -> None:
         if self._updating_ui:
@@ -1417,7 +1502,7 @@ class MainWindow(Adw.ApplicationWindow):
     def _on_copy_steam_launch_option(self, _btn: Gtk.Button) -> None:
         # Ensure profile is saved so fling-wrap can look it up by SteamAppId
         self._on_save_profile(None)
-        wrap_bin = shutil.which("fling-wrap") or str(Path.home() / ".local/bin/fling-wrap")
+        wrap_bin = shutil.which("fling-wrap") or str(get_default_bin_dir() / "fling-wrap")
         cmd_str = f"{wrap_bin} %command%" if wrap_bin.startswith("/") else "fling-wrap %command%"
         display = Gdk.Display.get_default()
         if display:

@@ -199,6 +199,7 @@ class AppSettings:
 
     color_scheme: ColorScheme = "system"
     ui_style: UiStyle = "liquid_glass"
+    show_window_controls: bool = True
     default_launch_delay_seconds: int = 5
     default_auto_close_trainer: bool = False
     default_stage_trainer_in_home: bool = True
@@ -207,6 +208,7 @@ class AppSettings:
         return {
             "color_scheme": self.color_scheme,
             "ui_style": self.ui_style,
+            "show_window_controls": self.show_window_controls,
             "default_launch_delay_seconds": self.default_launch_delay_seconds,
             "default_auto_close_trainer": self.default_auto_close_trainer,
             "default_stage_trainer_in_home": self.default_stage_trainer_in_home,
@@ -231,6 +233,7 @@ class AppSettings:
         return cls(
             color_scheme=color_scheme,
             ui_style=ui_style,
+            show_window_controls=bool(data.get("show_window_controls", True)),
             default_launch_delay_seconds=delay,
             default_auto_close_trainer=bool(data.get("default_auto_close_trainer", False)),
             default_stage_trainer_in_home=bool(data.get("default_stage_trainer_in_home", True)),

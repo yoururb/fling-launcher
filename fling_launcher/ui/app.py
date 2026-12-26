@@ -4,11 +4,6 @@ from __future__ import annotations
 
 import os
 
-# Capture and clear GTK_THEME before initializing GTK4/Libadwaita so dark-only
-# desktop GTK themes (e.g. GTK_THEME=MacTahoe-Dark) cannot override Adw.StyleManager's
-# Light/Dark mode switching and leave white text on light backgrounds.
-_INITIAL_GTK_THEME = os.environ.pop("GTK_THEME", "")
-
 import gi
 
 gi.require_version("Gtk", "4.0")
@@ -17,8 +12,27 @@ from gi.repository import Adw, Gdk, Gio, Gtk
 
 from .. import APP_ID
 from ..models import AppSettings, ColorScheme
+from ..paths import get_original_gtk_theme, register_original_gtk_theme
 from ..store import SettingsStore
 from .window import MainWindow
+
+_INITIAL_GTK_THEME = os.environ.get("GTK_THEME", "")
+
+
+def prepare_gtk_environment() -> str:
+    """Capture and clear GTK_THEME for this GUI process before GTK4 initializes.
+
+    Some desktop environments export dark-only GTK_THEME values (e.g. GTK_THEME=*-Dark)
+    that override Libadwaita's Adw.StyleManager and leave light-colored text on light
+    backgrounds. We preserve the original value via `register_original_gtk_theme()` so
+    child processes spawned by the launcher keep the user's untouched environment.
+    """
+    global _INITIAL_GTK_THEME
+    current = os.environ.pop("GTK_THEME", "")
+    if current:
+        _INITIAL_GTK_THEME = current
+        register_original_gtk_theme(current)
+    return _INITIAL_GTK_THEME
 
 APP_CSS = """
 /* ==========================================================================
@@ -84,6 +98,40 @@ paned.fling-paned {
 
 .settings-segmented {
     padding: 2px;
+}
+
+windowcontrols {
+    border-spacing: 4px;
+}
+
+windowcontrols button {
+    min-width: 28px;
+    min-height: 28px;
+    padding: 0;
+}
+
+window.ui-liquid-glass windowcontrols button {
+    border-radius: 999px;
+}
+
+window.ui-breeze windowcontrols button {
+    border-radius: 5px;
+}
+
+window.fling-window.scheme-light windowcontrols button {
+    color: #0b0e14;
+}
+
+window.fling-window.scheme-light windowcontrols button.close:hover,
+window.fling-window.scheme-light .window-close-fallback-btn:hover {
+    background-color: rgba(192, 28, 40, 0.16);
+    color: #b91c1c;
+}
+
+window.fling-window.scheme-dark windowcontrols button.close:hover,
+window.fling-window.scheme-dark .window-close-fallback-btn:hover {
+    background-color: rgba(239, 68, 68, 0.24);
+    color: #fecaca;
 }
 
 /* ==========================================================================
@@ -1048,14 +1096,19 @@ def _theme_hint_is_dark(gtk_theme: str) -> bool:
 
 def color_scheme_to_adw(
     scheme: ColorScheme,
-    initial_gtk_theme: str = _INITIAL_GTK_THEME,
+    initial_gtk_theme: str | None = None,
 ) -> Adw.ColorScheme:
     """Map an AppSettings color_scheme string to Libadwaita's Adw.ColorScheme."""
+    theme_hint = (
+        (get_original_gtk_theme() or _INITIAL_GTK_THEME)
+        if initial_gtk_theme is None
+        else initial_gtk_theme
+    )
     if scheme == "light":
         return Adw.ColorScheme.FORCE_LIGHT
     if scheme == "dark":
         return Adw.ColorScheme.FORCE_DARK
-    if _theme_hint_is_dark(initial_gtk_theme):
+    if _theme_hint_is_dark(theme_hint):
         return Adw.ColorScheme.PREFER_DARK
     return Adw.ColorScheme.DEFAULT
 
@@ -1064,6 +1117,7 @@ class FlingLauncherApp(Adw.Application):
     """GTK4 / Libadwaita application."""
 
     def __init__(self) -> None:
+        prepare_gtk_environment()
         super().__init__(
             application_id=APP_ID,
             flags=Gio.ApplicationFlags.DEFAULT_FLAGS,
@@ -1091,6 +1145,12 @@ class FlingLauncherApp(Adw.Application):
 
     def do_startup(self) -> None:
         Adw.Application.do_startup(self)
+        quit_action = Gio.SimpleAction.new("quit", None)
+        quit_action.connect("activate", lambda *_: self.quit())
+        self.add_action(quit_action)
+        self.set_accels_for_action("app.quit", ["<Control>q"])
+        self.set_accels_for_action("window.close", ["<Control>w"])
+
         provider = Gtk.CssProvider()
         provider.load_from_string(APP_CSS)
         display = Gdk.Display.get_default()

@@ -6,7 +6,7 @@ import binascii
 import os
 import re
 from pathlib import Path
-from typing import Any, Optional
+from typing import Any, Mapping, Optional, Sequence
 
 from .models import ProtonInstallation, SteamGame
 
@@ -131,31 +131,61 @@ def _ci_get(mapping: dict[str, Any], key: str, default: Any = None) -> Any:
     return default
 
 
-def find_steam_roots() -> list[Path]:
-    """Return existing Steam installation root directories (native + Flatpak)."""
-    home = Path.home()
-    candidates = [
-        home / ".local/share/Steam",
-        home / ".steam/steam",
-        home / ".steam/root",
-        home / ".var/app/com.valvesoftware.Steam/.local/share/Steam",
-    ]
+def find_steam_roots(
+    env: Optional[Mapping[str, str]] = None,
+    home: Optional[Path] = None,
+) -> list[Path]:
+    """Return existing Steam installation root directories (native, XDG, Flatpak, Snap)."""
+    env_map = os.environ if env is None else env
+    home_dir = Path.home() if home is None else home
+
+    candidates: list[Path] = []
+    xdg_data = env_map.get("XDG_DATA_HOME", "").strip()
+    if xdg_data and os.path.isabs(xdg_data):
+        candidates.append(Path(xdg_data) / "Steam")
+
+    candidates.extend(
+        [
+            home_dir / ".local/share/Steam",
+            home_dir / ".steam/steam",
+            home_dir / ".steam/root",
+            home_dir / ".var/app/com.valvesoftware.Steam/.local/share/Steam",
+            home_dir / ".var/app/com.valvesoftware.Steam/data/Steam",
+            home_dir / "snap/steam/common/.local/share/Steam",
+        ]
+    )
+
     seen: set[Path] = set()
     roots: list[Path] = []
     for path in candidates:
-        if path.is_dir() and (path / "steamapps").is_dir():
-            try:
-                resolved = path.resolve()
-            except OSError:
-                resolved = path
-            if resolved not in seen:
-                seen.add(resolved)
-                roots.append(resolved)
+        try:
+            if not (path.is_dir() and (path / "steamapps").is_dir()):
+                continue
+            resolved = path.resolve()
+        except OSError:
+            continue
+        if resolved not in seen:
+            seen.add(resolved)
+            roots.append(resolved)
     return roots
 
 
-def get_primary_steam_root() -> Optional[Path]:
-    roots = find_steam_roots()
+def is_flatpak_steam_root(steam_root: Optional[Path]) -> bool:
+    """Return True if `steam_root` belongs to a Flatpak Steam installation."""
+    if steam_root is None:
+        return False
+    parts = steam_root.parts
+    for idx in range(len(parts) - 2):
+        if parts[idx] == ".var" and parts[idx + 1] == "app" and parts[idx + 2] == "com.valvesoftware.Steam":
+            return True
+    return False
+
+
+def get_primary_steam_root(
+    env: Optional[Mapping[str, str]] = None,
+    home: Optional[Path] = None,
+) -> Optional[Path]:
+    roots = find_steam_roots(env=env, home=home)
     return roots[0] if roots else None
 
 
@@ -215,6 +245,7 @@ def _map_valve_proton_tool_id(folder_name: str) -> str:
 def discover_proton_installations(
     steam_root: Optional[Path] = None,
     libraries: Optional[list[Path]] = None,
+    compat_dirs: Optional[Sequence[Path]] = None,
 ) -> list[ProtonInstallation]:
     """Find all installed Valve Proton and custom compatibility tools (e.g. GE-Proton)."""
     if steam_root is None:
@@ -227,22 +258,43 @@ def discover_proton_installations(
     protons: list[ProtonInstallation] = []
     seen_paths: set[Path] = set()
 
-    # 1. Custom compatibility tools (GE-Proton, Proton-CachyOS, etc.)
-    compat_dirs = [
-        steam_root / "compatibilitytools.d",
-        Path.home() / ".steam/root/compatibilitytools.d",
-        Path("/usr/share/steam/compatibilitytools.d"),
-    ]
-    for compat_dir in compat_dirs:
-        if not compat_dir.is_dir():
+    # 1. Custom compatibility tools (e.g. GE-Proton and other community Proton builds)
+    search_compat_dirs: Sequence[Path] = (
+        compat_dirs
+        if compat_dirs is not None
+        else [
+            steam_root / "compatibilitytools.d",
+            Path.home() / ".steam/root/compatibilitytools.d",
+            Path("/usr/local/share/steam/compatibilitytools.d"),
+            Path("/usr/share/steam/compatibilitytools.d"),
+        ]
+    )
+    seen_compat_dirs: set[Path] = set()
+    for compat_dir in search_compat_dirs:
+        try:
+            if not compat_dir.is_dir():
+                continue
+            resolved_dir = compat_dir.resolve()
+        except OSError:
             continue
-        for entry in sorted(compat_dir.iterdir(), reverse=True):
-            if not entry.is_dir():
+        if resolved_dir in seen_compat_dirs:
+            continue
+        seen_compat_dirs.add(resolved_dir)
+
+        try:
+            entries = sorted(compat_dir.iterdir(), reverse=True)
+        except OSError:
+            continue
+        for entry in entries:
+            try:
+                if not entry.is_dir():
+                    continue
+                proton_script = entry / "proton"
+                if not proton_script.is_file():
+                    continue
+                resolved = entry.resolve()
+            except OSError:
                 continue
-            proton_script = entry / "proton"
-            if not proton_script.is_file():
-                continue
-            resolved = entry.resolve()
             if resolved in seen_paths:
                 continue
             seen_paths.add(resolved)
@@ -273,15 +325,22 @@ def discover_proton_installations(
     # 2. Official Steam Proton installations in library steamapps/common
     for lib in libraries:
         common_dir = lib / "steamapps" / "common"
-        if not common_dir.is_dir():
+        try:
+            if not common_dir.is_dir():
+                continue
+            common_entries = sorted(common_dir.iterdir(), reverse=True)
+        except OSError:
             continue
-        for entry in sorted(common_dir.iterdir(), reverse=True):
-            if not entry.is_dir():
+        for entry in common_entries:
+            try:
+                if not entry.is_dir():
+                    continue
+                proton_script = entry / "proton"
+                if not proton_script.is_file():
+                    continue
+                resolved = entry.resolve()
+            except OSError:
                 continue
-            proton_script = entry / "proton"
-            if not proton_script.is_file():
-                continue
-            resolved = entry.resolve()
             if resolved in seen_paths:
                 continue
             seen_paths.add(resolved)
