@@ -2,6 +2,13 @@
 
 from __future__ import annotations
 
+import os
+
+# Capture and clear GTK_THEME before initializing GTK4/Libadwaita so dark-only
+# desktop GTK themes (e.g. GTK_THEME=MacTahoe-Dark) cannot override Adw.StyleManager's
+# Light/Dark mode switching and leave white text on light backgrounds.
+_INITIAL_GTK_THEME = os.environ.pop("GTK_THEME", "")
+
 import gi
 
 gi.require_version("Gtk", "4.0")
@@ -15,7 +22,7 @@ from .window import MainWindow
 
 APP_CSS = """
 /* ==========================================================================
-   Shared Layout & Badges
+   Shared Layout & Typography
    ========================================================================== */
 window.fling-window,
 window.fling-window.background,
@@ -67,7 +74,7 @@ paned.fling-paned {
 
 .launch-bar {
     padding: 10px 16px;
-    border-top: 1px solid alpha(currentColor, 0.08);
+    border-top: 1px solid alpha(currentColor, 0.10);
     background-color: transparent;
 }
 
@@ -77,6 +84,106 @@ paned.fling-paned {
 
 .settings-segmented {
     padding: 2px;
+}
+
+/* ==========================================================================
+   Shared Light-Mode High-Contrast Readability Rules (Liquid Glass & Breeze)
+   ========================================================================== */
+window.fling-window.scheme-light {
+    color: #1a1e24;
+}
+
+window.fling-window.scheme-light label,
+window.fling-window.scheme-light image {
+    color: inherit;
+}
+
+window.fling-window.scheme-light .dim-label,
+window.fling-window.scheme-light .description,
+window.fling-window.scheme-light row .subtitle,
+window.fling-window.scheme-light preferencesgroup > box > box > label.dim-label {
+    color: #4b5563;
+    opacity: 1;
+}
+
+window.fling-window.scheme-light row.action,
+window.fling-window.scheme-light row.combo,
+window.fling-window.scheme-light row.spin,
+window.fling-window.scheme-light row.switch,
+window.fling-window.scheme-light row.entry,
+window.fling-window.scheme-light row.expander {
+    color: #1a1e24;
+}
+
+window.fling-window.scheme-light textview,
+window.fling-window.scheme-light textview text {
+    background-color: #ffffff;
+    color: #1a1e24;
+}
+
+window.fling-window.scheme-light entry,
+window.fling-window.scheme-light searchentry,
+window.fling-window.scheme-light spinbutton,
+window.fling-window.scheme-light row.entry text {
+    color: #1a1e24;
+    caret-color: #1a1e24;
+}
+
+window.fling-window.scheme-light entry > text > placeholder,
+window.fling-window.scheme-light searchentry > text > placeholder {
+    color: #64748b;
+}
+
+window.fling-window.scheme-light switch {
+    background-color: #cbd5e1;
+    border: 1px solid #94a3b8;
+}
+
+window.fling-window.scheme-light switch slider {
+    background-color: #ffffff;
+    border: 1px solid rgba(15, 23, 42, 0.22);
+    box-shadow: 0 1px 2px rgba(15, 23, 42, 0.18);
+}
+
+window.fling-window.scheme-light button.link,
+window.fling-window.scheme-light linkbutton {
+    color: #1254a8;
+}
+
+window.fling-window.scheme-light .pill-badge {
+    background-color: rgba(15, 23, 42, 0.08);
+    color: #1e293b;
+    border: 1px solid rgba(15, 23, 42, 0.14);
+}
+
+window.fling-window.scheme-light .accent-badge {
+    background-color: rgba(28, 113, 216, 0.14);
+    color: #1254a8;
+    border: 1px solid rgba(28, 113, 216, 0.34);
+}
+
+window.fling-window.scheme-light .match-badge {
+    background-color: rgba(22, 163, 74, 0.15);
+    color: #146c35;
+    border: 1px solid rgba(22, 163, 74, 0.34);
+}
+
+window.fling-window.scheme-light .warn-badge {
+    background-color: rgba(217, 119, 6, 0.16);
+    color: #92400e;
+    border: 1px solid rgba(217, 119, 6, 0.36);
+}
+
+window.fling-window.scheme-light .error {
+    color: #b91c1c;
+}
+
+window.fling-window.scheme-light .success {
+    color: #15803d;
+}
+
+window.fling-window.scheme-light .warning {
+    color: #b45309;
 }
 
 /* ==========================================================================
@@ -101,6 +208,16 @@ window.ui-liquid-glass paned.fling-paned > separator.wide:backdrop {
     padding: 0;
 }
 
+window.ui-liquid-glass.scheme-light,
+window.ui-liquid-glass.scheme-light.background,
+window.ui-liquid-glass.scheme-light.csd,
+window.ui-liquid-glass.scheme-light.solid-csd,
+window.ui-liquid-glass.scheme-light .fling-shell,
+window.ui-liquid-glass.scheme-light paned.fling-paned {
+    background-color: #dde3ec;
+    color: #161a20;
+}
+
 window.ui-liquid-glass .pairings-glass-card {
     border-radius: 20px;
 }
@@ -122,18 +239,19 @@ window.ui-liquid-glass.scheme-dark .pairings-glass-card {
 }
 
 window.ui-liquid-glass.scheme-light .pairings-glass-card {
-    background-color: alpha(white, 0.78);
+    background-color: #f4f7fb;
     background-image: linear-gradient(
         155deg,
-        alpha(white, 0.96) 0%,
-        alpha(white, 0.72) 45%,
-        alpha(@card_bg_color, 0.85) 100%
+        rgba(255, 255, 255, 0.96) 0%,
+        rgba(245, 248, 253, 0.90) 52%,
+        rgba(235, 241, 249, 0.94) 100%
     );
-    border: 1px solid alpha(black, 0.12);
+    border: 1px solid rgba(15, 23, 42, 0.15);
     box-shadow:
-        0 10px 24px alpha(black, 0.09),
-        inset 0 1px 1px alpha(white, 0.95),
-        inset 0 -1px 0 alpha(black, 0.06);
+        0 10px 24px rgba(15, 23, 42, 0.10),
+        inset 0 1px 1px rgba(255, 255, 255, 0.98),
+        inset 0 -1px 0 rgba(15, 23, 42, 0.06);
+    color: #161a20;
 }
 
 window.ui-liquid-glass .pairings-card-header {
@@ -152,13 +270,18 @@ window.ui-liquid-glass.scheme-dark .pairings-search {
 }
 
 window.ui-liquid-glass.scheme-light .pairings-search {
-    background-color: alpha(black, 0.05);
-    border: 1px solid alpha(black, 0.11);
-    box-shadow: inset 0 1px 0 alpha(white, 0.80);
+    background-color: #ffffff;
+    border: 1px solid rgba(15, 23, 42, 0.20);
+    box-shadow: inset 0 1px 2px rgba(15, 23, 42, 0.05);
+    color: #161a20;
 }
 
 window.ui-liquid-glass .pairings-search:focus-within {
     border-color: alpha(@accent_color, 0.72);
+}
+
+window.ui-liquid-glass.scheme-light .pairings-search:focus-within {
+    border-color: #1c71d8;
 }
 
 window.ui-liquid-glass .pairings-list row {
@@ -175,8 +298,8 @@ window.ui-liquid-glass.scheme-dark .pairings-list row:hover {
 }
 
 window.ui-liquid-glass.scheme-light .pairings-list row:hover {
-    background-color: alpha(black, 0.05);
-    border-color: alpha(black, 0.09);
+    background-color: rgba(15, 23, 42, 0.06);
+    border-color: rgba(15, 23, 42, 0.12);
 }
 
 window.ui-liquid-glass.scheme-dark .pairings-list row:selected {
@@ -193,16 +316,17 @@ window.ui-liquid-glass.scheme-dark .pairings-list row:selected {
 }
 
 window.ui-liquid-glass.scheme-light .pairings-list row:selected {
-    background-color: alpha(@accent_bg_color, 0.18);
+    background-color: rgba(28, 113, 216, 0.16);
     background-image: linear-gradient(
         180deg,
-        alpha(white, 0.60) 0%,
-        alpha(@accent_bg_color, 0.18) 100%
+        rgba(255, 255, 255, 0.70) 0%,
+        rgba(28, 113, 216, 0.16) 100%
     );
-    border-color: alpha(@accent_color, 0.36);
+    border-color: rgba(28, 113, 216, 0.45);
+    color: #0f172a;
     box-shadow:
-        0 3px 10px alpha(black, 0.08),
-        inset 0 1px 0 alpha(white, 0.85);
+        0 3px 10px rgba(15, 23, 42, 0.08),
+        inset 0 1px 0 rgba(255, 255, 255, 0.90);
 }
 
 window.ui-liquid-glass .workspace-card {
@@ -217,8 +341,10 @@ window.ui-liquid-glass.scheme-dark .workspace-card {
 }
 
 window.ui-liquid-glass.scheme-light .workspace-card {
-    border: 1px solid alpha(black, 0.10);
-    box-shadow: 0 8px 22px alpha(black, 0.08);
+    background-color: #f7f9fc;
+    border: 1px solid rgba(15, 23, 42, 0.14);
+    box-shadow: 0 8px 22px rgba(15, 23, 42, 0.09);
+    color: #161a20;
 }
 
 window.ui-liquid-glass .workspace-header {
@@ -226,14 +352,34 @@ window.ui-liquid-glass .workspace-header {
     border-bottom: 1px solid alpha(currentColor, 0.08);
 }
 
+window.ui-liquid-glass.scheme-light .workspace-header {
+    background-color: rgba(255, 255, 255, 0.72);
+    border-bottom: 1px solid rgba(15, 23, 42, 0.11);
+}
+
 window.ui-liquid-glass .workspace-card list.boxed-list {
     border-radius: 14px;
     background-color: @card_bg_color;
 }
 
+window.ui-liquid-glass.scheme-light .workspace-card list.boxed-list {
+    background-color: #ffffff;
+    border: 1px solid rgba(15, 23, 42, 0.13);
+    box-shadow: 0 2px 8px rgba(15, 23, 42, 0.05);
+}
+
+window.ui-liquid-glass.scheme-light .workspace-card list.boxed-list > row {
+    border-color: rgba(15, 23, 42, 0.09);
+}
+
 window.ui-liquid-glass .launch-bar {
     border-bottom-left-radius: 20px;
     border-bottom-right-radius: 20px;
+}
+
+window.ui-liquid-glass.scheme-light .launch-bar {
+    background-color: rgba(255, 255, 255, 0.76);
+    border-top: 1px solid rgba(15, 23, 42, 0.11);
 }
 
 window.ui-liquid-glass .glass-icon-btn {
@@ -254,13 +400,15 @@ window.ui-liquid-glass.scheme-dark .glass-icon-btn:hover {
 }
 
 window.ui-liquid-glass.scheme-light .glass-icon-btn {
-    background-color: alpha(black, 0.05);
-    border: 1px solid alpha(black, 0.11);
-    box-shadow: inset 0 1px 0 alpha(white, 0.80);
+    background-color: #ffffff;
+    border: 1px solid rgba(15, 23, 42, 0.18);
+    color: #1e293b;
+    box-shadow: 0 1px 2px rgba(15, 23, 42, 0.06);
 }
 
 window.ui-liquid-glass.scheme-light .glass-icon-btn:hover {
-    background-color: alpha(black, 0.10);
+    background-color: #eef2f7;
+    border-color: rgba(15, 23, 42, 0.28);
 }
 
 window.ui-liquid-glass .glass-pill-btn {
@@ -276,13 +424,55 @@ window.ui-liquid-glass.scheme-dark .glass-pill-btn:hover {
     background-color: alpha(white, 0.15);
 }
 
-window.ui-liquid-glass.scheme-light .glass-pill-btn {
-    background-color: alpha(black, 0.04);
-    border: 1px solid alpha(black, 0.12);
+window.ui-liquid-glass.scheme-light .glass-pill-btn,
+window.ui-liquid-glass.scheme-light .workspace-card list.boxed-list button:not(.suggested-action):not(.destructive-action):not(.flat) {
+    background-color: #ffffff;
+    border: 1px solid rgba(15, 23, 42, 0.20);
+    color: #161a20;
+    box-shadow: 0 1px 2px rgba(15, 23, 42, 0.05);
 }
 
-window.ui-liquid-glass.scheme-light .glass-pill-btn:hover {
-    background-color: alpha(black, 0.09);
+window.ui-liquid-glass.scheme-light .glass-pill-btn:hover,
+window.ui-liquid-glass.scheme-light .workspace-card list.boxed-list button:not(.suggested-action):not(.destructive-action):not(.flat):hover {
+    background-color: #eef3f9;
+    border-color: rgba(28, 113, 216, 0.45);
+}
+
+window.ui-liquid-glass.scheme-light button.suggested-action {
+    background-color: #1c71d8;
+    background-image: none;
+    border: 1px solid #155ab0;
+    color: #ffffff;
+    font-weight: 600;
+}
+
+window.ui-liquid-glass.scheme-light button.suggested-action:hover {
+    background-color: #2480eb;
+}
+
+window.ui-liquid-glass.scheme-light button.suggested-action:disabled {
+    opacity: 0.48;
+}
+
+window.ui-liquid-glass.scheme-light button.destructive-action {
+    background-color: rgba(192, 28, 40, 0.11);
+    border: 1px solid rgba(192, 28, 40, 0.34);
+    color: #b91c1c;
+    font-weight: 600;
+}
+
+window.ui-liquid-glass.scheme-light button.destructive-action:hover {
+    background-color: rgba(192, 28, 40, 0.18);
+    border-color: rgba(192, 28, 40, 0.50);
+}
+
+window.ui-liquid-glass.scheme-light button.destructive-action:disabled {
+    opacity: 0.45;
+}
+
+window.ui-liquid-glass.scheme-light switch:checked {
+    background-color: #1c71d8;
+    border-color: #155ab0;
 }
 
 /* Liquid Glass tab pill switcher */
@@ -297,8 +487,8 @@ window.ui-liquid-glass.scheme-dark .workspace-tabs {
 }
 
 window.ui-liquid-glass.scheme-light .workspace-tabs {
-    background-color: alpha(black, 0.06);
-    border: 1px solid alpha(black, 0.10);
+    background-color: rgba(15, 23, 42, 0.08);
+    border: 1px solid rgba(15, 23, 42, 0.14);
 }
 
 window.ui-liquid-glass .workspace-tabs button.tab-btn {
@@ -312,6 +502,15 @@ window.ui-liquid-glass .workspace-tabs button.tab-btn {
     font-weight: 600;
 }
 
+window.ui-liquid-glass.scheme-light .workspace-tabs button.tab-btn {
+    color: #334155;
+}
+
+window.ui-liquid-glass.scheme-light .workspace-tabs button.tab-btn:hover {
+    background-color: rgba(255, 255, 255, 0.60);
+    color: #0f172a;
+}
+
 window.ui-liquid-glass.scheme-dark .workspace-tabs button.tab-btn:checked {
     background-color: alpha(@accent_bg_color, 0.34);
     border-color: alpha(white, 0.24);
@@ -319,9 +518,10 @@ window.ui-liquid-glass.scheme-dark .workspace-tabs button.tab-btn:checked {
 }
 
 window.ui-liquid-glass.scheme-light .workspace-tabs button.tab-btn:checked {
-    background-color: alpha(white, 0.95);
-    border-color: alpha(black, 0.12);
-    box-shadow: 0 1px 4px alpha(black, 0.10);
+    background-color: #ffffff;
+    border-color: rgba(28, 113, 216, 0.36);
+    color: #1254a8;
+    box-shadow: 0 1px 4px rgba(15, 23, 42, 0.12);
 }
 
 window.ui-liquid-glass .settings-segmented {
@@ -332,6 +532,23 @@ window.ui-liquid-glass .settings-segmented button {
     border-radius: 999px;
     padding: 4px 12px;
     min-height: 28px;
+}
+
+window.ui-liquid-glass.scheme-light .settings-segmented button {
+    background-color: #f1f5f9;
+    border: 1px solid rgba(15, 23, 42, 0.18);
+    color: #1e293b;
+}
+
+window.ui-liquid-glass.scheme-light .settings-segmented button:hover {
+    background-color: #e2e8f0;
+}
+
+window.ui-liquid-glass.scheme-light .settings-segmented button:checked {
+    background-color: #1c71d8;
+    border-color: #155ab0;
+    color: #ffffff;
+    font-weight: 700;
 }
 
 /* ==========================================================================
@@ -378,7 +595,7 @@ window.ui-breeze.scheme-dark paned.fling-paned > separator {
 }
 
 window.ui-breeze.scheme-light paned.fling-paned > separator {
-    background-color: #bdc3c7;
+    background-color: #b8bec4;
 }
 
 window.ui-breeze .pairings-glass-card {
@@ -394,6 +611,7 @@ window.ui-breeze.scheme-dark .pairings-glass-card {
 
 window.ui-breeze.scheme-light .pairings-glass-card {
     background-color: #eff0f1;
+    color: #232629;
 }
 
 window.ui-breeze .pairings-card-header {
@@ -407,7 +625,8 @@ window.ui-breeze.scheme-dark .pairings-card-header {
 
 window.ui-breeze.scheme-light .pairings-card-header {
     background-color: #e3e5e7;
-    border-bottom: 1px solid #bdc3c7;
+    border-bottom: 1px solid #b8bec4;
+    color: #232629;
 }
 
 window.ui-breeze .pairings-card-title {
@@ -430,12 +649,16 @@ window.ui-breeze.scheme-dark .pairings-search {
 }
 
 window.ui-breeze.scheme-light .pairings-search {
-    background-color: #fcfcfc;
-    border: 1px solid #bdc3c7;
+    background-color: #ffffff;
+    border: 1px solid #b3bac1;
     color: #232629;
 }
 
 window.ui-breeze .pairings-search:focus-within {
+    border-color: #2980b9;
+}
+
+window.ui-breeze.scheme-dark .pairings-search:focus-within {
     border-color: #3daee9;
 }
 
@@ -455,8 +678,8 @@ window.ui-breeze.scheme-dark .pairings-list row:hover {
 }
 
 window.ui-breeze.scheme-light .pairings-list row:hover {
-    background-color: rgba(61, 174, 233, 0.12);
-    border-color: rgba(61, 174, 233, 0.45);
+    background-color: rgba(41, 128, 185, 0.12);
+    border-color: rgba(41, 128, 185, 0.42);
 }
 
 window.ui-breeze.scheme-dark .pairings-list row:selected {
@@ -466,9 +689,9 @@ window.ui-breeze.scheme-dark .pairings-list row:selected {
 }
 
 window.ui-breeze.scheme-light .pairings-list row:selected {
-    background-color: rgba(61, 174, 233, 0.22);
-    border-color: #3daee9;
-    color: #232629;
+    background-color: rgba(41, 128, 185, 0.20);
+    border-color: #2980b9;
+    color: #111827;
 }
 
 window.ui-breeze .workspace-card {
@@ -483,7 +706,8 @@ window.ui-breeze.scheme-dark .workspace-card {
 }
 
 window.ui-breeze.scheme-light .workspace-card {
-    background-color: #fcfcfc;
+    background-color: #f5f6f7;
+    color: #232629;
 }
 
 window.ui-breeze .workspace-header {
@@ -497,7 +721,8 @@ window.ui-breeze.scheme-dark .workspace-header {
 
 window.ui-breeze.scheme-light .workspace-header {
     background-color: #e3e5e7;
-    border-bottom: 1px solid #bdc3c7;
+    border-bottom: 1px solid #b8bec4;
+    color: #232629;
 }
 
 window.ui-breeze .workspace-title {
@@ -517,14 +742,18 @@ window.ui-breeze.scheme-dark .workspace-card list.boxed-list {
 
 window.ui-breeze.scheme-light .workspace-card list.boxed-list {
     background-color: #ffffff;
-    border: 1px solid #c9cdd0;
+    border: 1px solid #c2c7cc;
 }
 
 window.ui-breeze .workspace-card list.boxed-list > row {
     border-radius: 0;
 }
 
-/* Breeze buttons: crisp 5px corners and signature #3daee9 hover border */
+window.ui-breeze.scheme-light .workspace-card list.boxed-list > row {
+    border-color: #e2e5e8;
+}
+
+/* Breeze buttons: crisp 5px corners and signature Breeze Blue hover border */
 window.ui-breeze .glass-icon-btn {
     border-radius: 5px;
     min-width: 30px;
@@ -545,9 +774,10 @@ window.ui-breeze.scheme-dark .glass-pill-btn {
 }
 
 window.ui-breeze.scheme-light .glass-icon-btn,
-window.ui-breeze.scheme-light .glass-pill-btn {
+window.ui-breeze.scheme-light .glass-pill-btn,
+window.ui-breeze.scheme-light .workspace-card list.boxed-list button:not(.suggested-action):not(.destructive-action):not(.flat) {
     background-color: #fcfcfc;
-    border: 1px solid #bdc3c7;
+    border: 1px solid #b3bac1;
     color: #232629;
     border-radius: 5px;
     background-image: none;
@@ -565,15 +795,17 @@ window.ui-breeze.scheme-dark .glass-pill-btn:hover {
 }
 
 window.ui-breeze.scheme-light .glass-icon-btn:hover,
-window.ui-breeze.scheme-light .glass-pill-btn:hover {
-    background-color: #eef7fc;
+window.ui-breeze.scheme-light .glass-pill-btn:hover,
+window.ui-breeze.scheme-light .workspace-card list.boxed-list button:not(.suggested-action):not(.destructive-action):not(.flat):hover {
+    background-color: #e8f5fc;
+    border-color: #2980b9;
 }
 
 window.ui-breeze button.pill {
     border-radius: 5px;
 }
 
-window.ui-breeze button.suggested-action {
+window.ui-breeze.scheme-dark button.suggested-action {
     border-radius: 5px;
     background-color: #3daee9;
     background-image: none;
@@ -583,13 +815,50 @@ window.ui-breeze button.suggested-action {
     box-shadow: none;
 }
 
-window.ui-breeze button.suggested-action:hover {
+window.ui-breeze.scheme-dark button.suggested-action:hover {
     background-color: #54b9ee;
     border-color: #3daee9;
 }
 
+window.ui-breeze.scheme-light button.suggested-action {
+    border-radius: 5px;
+    background-color: #2980b9;
+    background-image: none;
+    border: 1px solid #1f6694;
+    color: #ffffff;
+    font-weight: 600;
+    box-shadow: none;
+}
+
+window.ui-breeze.scheme-light button.suggested-action:hover {
+    background-color: #3498db;
+    border-color: #2980b9;
+}
+
 window.ui-breeze button.suggested-action:disabled {
     opacity: 0.48;
+}
+
+window.ui-breeze.scheme-light button.destructive-action {
+    border-radius: 5px;
+    background-color: rgba(218, 68, 83, 0.12);
+    border: 1px solid rgba(218, 68, 83, 0.42);
+    color: #b82534;
+    font-weight: 600;
+}
+
+window.ui-breeze.scheme-light button.destructive-action:hover {
+    background-color: rgba(218, 68, 83, 0.20);
+    border-color: #da4453;
+}
+
+window.ui-breeze.scheme-light button.destructive-action:disabled {
+    opacity: 0.45;
+}
+
+window.ui-breeze.scheme-light switch:checked {
+    background-color: #2980b9;
+    border-color: #1f6694;
 }
 
 window.ui-breeze .pill-badge {
@@ -604,9 +873,9 @@ window.ui-breeze.scheme-dark .accent-badge {
 }
 
 window.ui-breeze.scheme-light .accent-badge {
-    background-color: rgba(61, 174, 233, 0.16);
-    color: #1b6d9c;
-    border: 1px solid rgba(41, 128, 185, 0.40);
+    background-color: rgba(41, 128, 185, 0.15);
+    color: #155d8a;
+    border: 1px solid rgba(41, 128, 185, 0.42);
 }
 
 /* Breeze Tab Switcher with signature bottom accent bar */
@@ -629,12 +898,16 @@ window.ui-breeze .workspace-tabs button.tab-btn {
     font-weight: 600;
 }
 
+window.ui-breeze.scheme-light .workspace-tabs button.tab-btn {
+    color: #232629;
+}
+
 window.ui-breeze.scheme-dark .workspace-tabs button.tab-btn:hover {
     background-color: rgba(61, 174, 233, 0.10);
 }
 
 window.ui-breeze.scheme-light .workspace-tabs button.tab-btn:hover {
-    background-color: rgba(61, 174, 233, 0.12);
+    background-color: rgba(41, 128, 185, 0.12);
 }
 
 window.ui-breeze.scheme-dark .workspace-tabs button.tab-btn:checked {
@@ -644,15 +917,26 @@ window.ui-breeze.scheme-dark .workspace-tabs button.tab-btn:checked {
 }
 
 window.ui-breeze.scheme-light .workspace-tabs button.tab-btn:checked {
-    background-color: rgba(61, 174, 233, 0.14);
+    background-color: rgba(41, 128, 185, 0.16);
     border-bottom: 2px solid #2980b9;
-    color: #1b6d9c;
+    color: #155d8a;
 }
 
 window.ui-breeze .settings-segmented button {
     border-radius: 4px;
     padding: 4px 12px;
     min-height: 28px;
+}
+
+window.ui-breeze.scheme-light .settings-segmented button {
+    background-color: #fcfcfc;
+    border: 1px solid #b3bac1;
+    color: #232629;
+}
+
+window.ui-breeze.scheme-light .settings-segmented button:hover {
+    background-color: #e8f5fc;
+    border-color: #2980b9;
 }
 
 window.ui-breeze.scheme-dark .settings-segmented button:checked {
@@ -662,9 +946,10 @@ window.ui-breeze.scheme-dark .settings-segmented button:checked {
 }
 
 window.ui-breeze.scheme-light .settings-segmented button:checked {
-    background-color: rgba(61, 174, 233, 0.20);
-    border-color: #2980b9;
-    color: #1b6d9c;
+    background-color: #2980b9;
+    border-color: #1f6694;
+    color: #ffffff;
+    font-weight: 700;
 }
 
 window.ui-breeze .launch-bar {
@@ -678,17 +963,29 @@ window.ui-breeze.scheme-dark .launch-bar {
 
 window.ui-breeze.scheme-light .launch-bar {
     background-color: #e3e5e7;
-    border-top: 1px solid #bdc3c7;
+    border-top: 1px solid #b8bec4;
+    color: #232629;
 }
 """
 
 
-def color_scheme_to_adw(scheme: ColorScheme) -> Adw.ColorScheme:
+def _theme_hint_is_dark(gtk_theme: str) -> bool:
+    """Return True if an environment GTK_THEME string explicitly requests a dark variant."""
+    low = gtk_theme.strip().lower()
+    return low.endswith(("-dark", ":dark", "_dark")) or low == "dark"
+
+
+def color_scheme_to_adw(
+    scheme: ColorScheme,
+    initial_gtk_theme: str = _INITIAL_GTK_THEME,
+) -> Adw.ColorScheme:
     """Map an AppSettings color_scheme string to Libadwaita's Adw.ColorScheme."""
     if scheme == "light":
         return Adw.ColorScheme.FORCE_LIGHT
     if scheme == "dark":
         return Adw.ColorScheme.FORCE_DARK
+    if _theme_hint_is_dark(initial_gtk_theme):
+        return Adw.ColorScheme.PREFER_DARK
     return Adw.ColorScheme.DEFAULT
 
 
