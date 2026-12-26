@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=FLiNG Trainer
+Comment=Active FLiNG Game Trainer Window
+Exec=fling-launcher
+Icon=fling-trainer
+Terminal=false
+Categories=Game;Utility;
+NoDisplay=true
+StartupWMClass=steam_app_fling_trainer

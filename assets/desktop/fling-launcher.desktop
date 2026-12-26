@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=FLiNG Launcher
+Comment=Launch FLiNG trainers alongside Steam/Proton and Wine games on Linux
+Exec=fling-launcher
+Icon=fling-trainer
+Terminal=false
+Categories=Game;Utility;
+Keywords=fling;trainer;proton;steam;wine;cheats;
+StartupWMClass=io.github.flinglauncher.App
