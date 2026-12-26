@@ -171,6 +171,12 @@ See [CONTRIBUTING.md](CONTRIBUTING.md) for guidelines on submitting issues and p
 
 ---
 
+## AI Disclosure
+
+This project was developed with substantial assistance from AI coding assistants, including code generation, GTK4/Libadwaita UI styling, automated tests, and documentation. All changes were directed, reviewed, and tested on Linux by the maintainer.
+
+---
+
 ## License
 
 Licensed under the [MIT License](LICENSE).
