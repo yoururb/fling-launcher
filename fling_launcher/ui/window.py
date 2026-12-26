@@ -266,6 +266,22 @@ class MainWindow(Adw.ApplicationWindow):
 
         header_box.append(title_col)
 
+        self._delete_btn = Gtk.Button(
+            icon_name="user-trash-symbolic", tooltip_text="Delete saved pairing"
+        )
+        self._delete_btn.add_css_class("glass-icon-btn")
+        self._delete_btn.add_css_class("destructive-action")
+        self._delete_btn.set_valign(Gtk.Align.CENTER)
+        self._delete_btn.connect("clicked", self._on_delete_profile)
+        header_box.append(self._delete_btn)
+
+        self._save_btn = Gtk.Button(label="Save Pairing")
+        self._save_btn.add_css_class("glass-pill-btn")
+        self._save_btn.set_valign(Gtk.Align.CENTER)
+        self._save_btn.set_tooltip_text("Save this Trainer <-> Game pairing")
+        self._save_btn.connect("clicked", self._on_save_profile)
+        header_box.append(self._save_btn)
+
         # Workspace Tab Switcher (Launcher | Settings)
         tabs_box = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=2)
         tabs_box.add_css_class("workspace-tabs")
@@ -292,22 +308,6 @@ class MainWindow(Adw.ApplicationWindow):
         tabs_box.append(self._settings_tab_btn)
 
         header_box.append(tabs_box)
-
-        self._delete_btn = Gtk.Button(
-            icon_name="user-trash-symbolic", tooltip_text="Delete saved pairing"
-        )
-        self._delete_btn.add_css_class("glass-icon-btn")
-        self._delete_btn.add_css_class("destructive-action")
-        self._delete_btn.set_valign(Gtk.Align.CENTER)
-        self._delete_btn.connect("clicked", self._on_delete_profile)
-        header_box.append(self._delete_btn)
-
-        self._save_btn = Gtk.Button(label="Save Pairing")
-        self._save_btn.add_css_class("glass-pill-btn")
-        self._save_btn.set_valign(Gtk.Align.CENTER)
-        self._save_btn.set_tooltip_text("Save this Trainer <-> Game pairing")
-        self._save_btn.connect("clicked", self._on_save_profile)
-        header_box.append(self._save_btn)
 
         drag_handle.set_child(header_box)
         workspace_card.append(drag_handle)
@@ -650,6 +650,7 @@ class MainWindow(Adw.ApplicationWindow):
         first_scheme_btn: Optional[Gtk.ToggleButton] = None
         for code, label in (("system", "System"), ("light", "Light"), ("dark", "Dark")):
             btn = Gtk.ToggleButton(label=label)
+            btn.add_css_class("seg-btn")
             if first_scheme_btn is None:
                 first_scheme_btn = btn
             else:
@@ -677,6 +678,7 @@ class MainWindow(Adw.ApplicationWindow):
         first_style_btn: Optional[Gtk.ToggleButton] = None
         for code, label in (("liquid_glass", "Liquid Glass"), ("breeze", "Breeze")):
             btn = Gtk.ToggleButton(label=label)
+            btn.add_css_class("seg-btn")
             if first_style_btn is None:
                 first_style_btn = btn
             else:

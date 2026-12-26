@@ -115,6 +115,12 @@ window.fling-window.scheme-light row.expander {
     color: #1a1e24;
 }
 
+window.fling-window.scheme-light row.combo dropdown button,
+window.fling-window.scheme-light row.combo .subtitle {
+    color: #111827;
+    font-weight: 500;
+}
+
 window.fling-window.scheme-light textview,
 window.fling-window.scheme-light textview text {
     background-color: #ffffff;
@@ -316,17 +322,21 @@ window.ui-liquid-glass.scheme-dark .pairings-list row:selected {
 }
 
 window.ui-liquid-glass.scheme-light .pairings-list row:selected {
-    background-color: rgba(28, 113, 216, 0.16);
+    background-color: #1c71d8;
     background-image: linear-gradient(
         180deg,
-        rgba(255, 255, 255, 0.70) 0%,
-        rgba(28, 113, 216, 0.16) 100%
+        #2580eb 0%,
+        #1c71d8 100%
     );
-    border-color: rgba(28, 113, 216, 0.45);
-    color: #0f172a;
+    border-color: #1354a3;
+    color: #ffffff;
     box-shadow:
-        0 3px 10px rgba(15, 23, 42, 0.08),
-        inset 0 1px 0 rgba(255, 255, 255, 0.90);
+        0 3px 10px rgba(28, 113, 216, 0.28),
+        inset 0 1px 0 rgba(255, 255, 255, 0.28);
+}
+
+window.ui-liquid-glass.scheme-light .pairings-list row:selected .dim-label {
+    color: rgba(255, 255, 255, 0.88);
 }
 
 window.ui-liquid-glass .workspace-card {
@@ -425,7 +435,7 @@ window.ui-liquid-glass.scheme-dark .glass-pill-btn:hover {
 }
 
 window.ui-liquid-glass.scheme-light .glass-pill-btn,
-window.ui-liquid-glass.scheme-light .workspace-card list.boxed-list button:not(.suggested-action):not(.destructive-action):not(.flat) {
+window.ui-liquid-glass.scheme-light .workspace-card list.boxed-list button:not(.suggested-action):not(.destructive-action):not(.flat):not(.seg-btn) {
     background-color: #ffffff;
     border: 1px solid rgba(15, 23, 42, 0.20);
     color: #161a20;
@@ -433,7 +443,7 @@ window.ui-liquid-glass.scheme-light .workspace-card list.boxed-list button:not(.
 }
 
 window.ui-liquid-glass.scheme-light .glass-pill-btn:hover,
-window.ui-liquid-glass.scheme-light .workspace-card list.boxed-list button:not(.suggested-action):not(.destructive-action):not(.flat):hover {
+window.ui-liquid-glass.scheme-light .workspace-card list.boxed-list button:not(.suggested-action):not(.destructive-action):not(.flat):not(.seg-btn):hover {
     background-color: #eef3f9;
     border-color: rgba(28, 113, 216, 0.45);
 }
@@ -518,37 +528,60 @@ window.ui-liquid-glass.scheme-dark .workspace-tabs button.tab-btn:checked {
 }
 
 window.ui-liquid-glass.scheme-light .workspace-tabs button.tab-btn:checked {
-    background-color: #ffffff;
-    border-color: rgba(28, 113, 216, 0.36);
-    color: #1254a8;
-    box-shadow: 0 1px 4px rgba(15, 23, 42, 0.12);
+    background-color: #1c71d8;
+    border-color: #1354a3;
+    color: #ffffff;
+    box-shadow: 0 2px 6px rgba(28, 113, 216, 0.28);
 }
 
 window.ui-liquid-glass .settings-segmented {
     border-radius: 999px;
 }
 
-window.ui-liquid-glass .settings-segmented button {
-    border-radius: 999px;
-    padding: 4px 12px;
+window.ui-liquid-glass .settings-segmented button.seg-btn {
+    border-radius: 0;
+    padding: 4px 13px;
     min-height: 28px;
+    font-weight: 500;
 }
 
-window.ui-liquid-glass.scheme-light .settings-segmented button {
-    background-color: #f1f5f9;
-    border: 1px solid rgba(15, 23, 42, 0.18);
-    color: #1e293b;
+window.ui-liquid-glass .settings-segmented button.seg-btn:first-child {
+    border-top-left-radius: 999px;
+    border-bottom-left-radius: 999px;
 }
 
-window.ui-liquid-glass.scheme-light .settings-segmented button:hover {
-    background-color: #e2e8f0;
+window.ui-liquid-glass .settings-segmented button.seg-btn:last-child {
+    border-top-right-radius: 999px;
+    border-bottom-right-radius: 999px;
 }
 
-window.ui-liquid-glass.scheme-light .settings-segmented button:checked {
-    background-color: #1c71d8;
-    border-color: #155ab0;
+window.ui-liquid-glass.scheme-dark .settings-segmented button.seg-btn:checked {
+    background-color: #3584e4;
+    border-color: #62a0ea;
     color: #ffffff;
     font-weight: 700;
+}
+
+window.ui-liquid-glass.scheme-light .settings-segmented button.seg-btn {
+    background-color: #eef2f7;
+    background-image: none;
+    border: 1px solid rgba(15, 23, 42, 0.22);
+    color: #334155;
+    box-shadow: none;
+}
+
+window.ui-liquid-glass.scheme-light .settings-segmented button.seg-btn:hover {
+    background-color: #e2e8f0;
+    color: #0f172a;
+}
+
+window.ui-liquid-glass.scheme-light .settings-segmented button.seg-btn:checked {
+    background-color: #1c71d8;
+    background-image: linear-gradient(180deg, #2580eb 0%, #1c71d8 100%);
+    border-color: #1354a3;
+    color: #ffffff;
+    font-weight: 700;
+    box-shadow: 0 2px 5px rgba(28, 113, 216, 0.28);
 }
 
 /* ==========================================================================
@@ -689,9 +722,13 @@ window.ui-breeze.scheme-dark .pairings-list row:selected {
 }
 
 window.ui-breeze.scheme-light .pairings-list row:selected {
-    background-color: rgba(41, 128, 185, 0.20);
-    border-color: #2980b9;
-    color: #111827;
+    background-color: #2980b9;
+    border-color: #1b5c87;
+    color: #ffffff;
+}
+
+window.ui-breeze.scheme-light .pairings-list row:selected .dim-label {
+    color: rgba(255, 255, 255, 0.90);
 }
 
 window.ui-breeze .workspace-card {
@@ -775,7 +812,7 @@ window.ui-breeze.scheme-dark .glass-pill-btn {
 
 window.ui-breeze.scheme-light .glass-icon-btn,
 window.ui-breeze.scheme-light .glass-pill-btn,
-window.ui-breeze.scheme-light .workspace-card list.boxed-list button:not(.suggested-action):not(.destructive-action):not(.flat) {
+window.ui-breeze.scheme-light .workspace-card list.boxed-list button:not(.suggested-action):not(.destructive-action):not(.flat):not(.seg-btn) {
     background-color: #fcfcfc;
     border: 1px solid #b3bac1;
     color: #232629;
@@ -796,7 +833,7 @@ window.ui-breeze.scheme-dark .glass-pill-btn:hover {
 
 window.ui-breeze.scheme-light .glass-icon-btn:hover,
 window.ui-breeze.scheme-light .glass-pill-btn:hover,
-window.ui-breeze.scheme-light .workspace-card list.boxed-list button:not(.suggested-action):not(.destructive-action):not(.flat):hover {
+window.ui-breeze.scheme-light .workspace-card list.boxed-list button:not(.suggested-action):not(.destructive-action):not(.flat):not(.seg-btn):hover {
     background-color: #e8f5fc;
     border-color: #2980b9;
 }
@@ -917,39 +954,57 @@ window.ui-breeze.scheme-dark .workspace-tabs button.tab-btn:checked {
 }
 
 window.ui-breeze.scheme-light .workspace-tabs button.tab-btn:checked {
-    background-color: rgba(41, 128, 185, 0.16);
-    border-bottom: 2px solid #2980b9;
-    color: #155d8a;
+    background-color: #d2eaf9;
+    border: 1px solid rgba(41, 128, 185, 0.38);
+    border-bottom: 3px solid #2980b9;
+    color: #0f4c75;
+    font-weight: 700;
 }
 
-window.ui-breeze .settings-segmented button {
-    border-radius: 4px;
-    padding: 4px 12px;
+window.ui-breeze .settings-segmented button.seg-btn {
+    border-radius: 0;
+    padding: 4px 13px;
     min-height: 28px;
+    font-weight: 500;
 }
 
-window.ui-breeze.scheme-light .settings-segmented button {
-    background-color: #fcfcfc;
-    border: 1px solid #b3bac1;
+window.ui-breeze .settings-segmented button.seg-btn:first-child {
+    border-top-left-radius: 4px;
+    border-bottom-left-radius: 4px;
+}
+
+window.ui-breeze .settings-segmented button.seg-btn:last-child {
+    border-top-right-radius: 4px;
+    border-bottom-right-radius: 4px;
+}
+
+window.ui-breeze.scheme-light .settings-segmented button.seg-btn {
+    background-color: #f0f2f4;
+    background-image: none;
+    border: 1px solid #aeb6be;
     color: #232629;
+    box-shadow: none;
 }
 
-window.ui-breeze.scheme-light .settings-segmented button:hover {
-    background-color: #e8f5fc;
+window.ui-breeze.scheme-light .settings-segmented button.seg-btn:hover {
+    background-color: #e2eff8;
     border-color: #2980b9;
 }
 
-window.ui-breeze.scheme-dark .settings-segmented button:checked {
-    background-color: rgba(61, 174, 233, 0.24);
-    border-color: #3daee9;
-    color: #eff0f1;
-}
-
-window.ui-breeze.scheme-light .settings-segmented button:checked {
+window.ui-breeze.scheme-dark .settings-segmented button.seg-btn:checked {
     background-color: #2980b9;
-    border-color: #1f6694;
+    border-color: #3daee9;
     color: #ffffff;
     font-weight: 700;
+}
+
+window.ui-breeze.scheme-light .settings-segmented button.seg-btn:checked {
+    background-color: #2980b9;
+    background-image: none;
+    border-color: #1b5c87;
+    color: #ffffff;
+    font-weight: 700;
+    box-shadow: none;
 }
 
 window.ui-breeze .launch-bar {
