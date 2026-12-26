@@ -90,7 +90,7 @@ paned.fling-paned {
    Shared Light-Mode High-Contrast Readability Rules (Liquid Glass & Breeze)
    ========================================================================== */
 window.fling-window.scheme-light {
-    color: #1a1e24;
+    color: #0b0e14;
 }
 
 window.fling-window.scheme-light label,
@@ -98,46 +98,58 @@ window.fling-window.scheme-light image {
     color: inherit;
 }
 
-window.fling-window.scheme-light .dim-label,
-window.fling-window.scheme-light .description,
-window.fling-window.scheme-light row .subtitle,
-window.fling-window.scheme-light preferencesgroup > box > box > label.dim-label {
-    color: #4b5563;
-    opacity: 1;
-}
-
+window.fling-window.scheme-light preferencesgroup,
+window.fling-window.scheme-light list.boxed-list,
+window.fling-window.scheme-light list.boxed-list > row,
 window.fling-window.scheme-light row.action,
 window.fling-window.scheme-light row.combo,
 window.fling-window.scheme-light row.spin,
 window.fling-window.scheme-light row.switch,
 window.fling-window.scheme-light row.entry,
 window.fling-window.scheme-light row.expander {
-    color: #1a1e24;
+    color: #0b0e14;
+}
+
+window.fling-window.scheme-light .dimmed,
+window.fling-window.scheme-light .dim-label,
+window.fling-window.scheme-light .description,
+window.fling-window.scheme-light row label.subtitle,
+window.fling-window.scheme-light row .subtitle,
+window.fling-window.scheme-light row.expander image.expander-row-arrow,
+window.fling-window.scheme-light preferencesgroup > box > box > label.dim-label,
+window.fling-window.scheme-light preferencesgroup > box > box > label.dimmed,
+window.fling-window.scheme-light preferencesgroup > box > box > label.description {
+    color: #2c3440;
+    opacity: 1;
 }
 
 window.fling-window.scheme-light row.combo dropdown button,
+window.fling-window.scheme-light row.combo label.subtitle,
 window.fling-window.scheme-light row.combo .subtitle {
-    color: #111827;
-    font-weight: 500;
+    color: #0b0e14;
+    font-weight: 600;
+    opacity: 1;
 }
 
 window.fling-window.scheme-light textview,
 window.fling-window.scheme-light textview text {
     background-color: #ffffff;
-    color: #1a1e24;
+    color: #0b0e14;
 }
 
 window.fling-window.scheme-light entry,
 window.fling-window.scheme-light searchentry,
 window.fling-window.scheme-light spinbutton,
 window.fling-window.scheme-light row.entry text {
-    color: #1a1e24;
-    caret-color: #1a1e24;
+    color: #0b0e14;
+    caret-color: #0b0e14;
 }
 
 window.fling-window.scheme-light entry > text > placeholder,
-window.fling-window.scheme-light searchentry > text > placeholder {
-    color: #64748b;
+window.fling-window.scheme-light searchentry > text > placeholder,
+window.fling-window.scheme-light spinbutton > text > placeholder {
+    color: #475569;
+    opacity: 1;
 }
 
 window.fling-window.scheme-light switch {
@@ -335,8 +347,10 @@ window.ui-liquid-glass.scheme-light .pairings-list row:selected {
         inset 0 1px 0 rgba(255, 255, 255, 0.28);
 }
 
-window.ui-liquid-glass.scheme-light .pairings-list row:selected .dim-label {
-    color: rgba(255, 255, 255, 0.88);
+window.ui-liquid-glass.scheme-light .pairings-list row:selected .dim-label,
+window.ui-liquid-glass.scheme-light .pairings-list row:selected .dimmed {
+    color: rgba(255, 255, 255, 0.92);
+    opacity: 1;
 }
 
 window.ui-liquid-glass .workspace-card {
@@ -411,8 +425,8 @@ window.ui-liquid-glass.scheme-dark .glass-icon-btn:hover {
 
 window.ui-liquid-glass.scheme-light .glass-icon-btn {
     background-color: #ffffff;
-    border: 1px solid rgba(15, 23, 42, 0.18);
-    color: #1e293b;
+    border: 1px solid rgba(15, 23, 42, 0.22);
+    color: #0b0e14;
     box-shadow: 0 1px 2px rgba(15, 23, 42, 0.06);
 }
 
@@ -513,7 +527,7 @@ window.ui-liquid-glass .workspace-tabs button.tab-btn {
 }
 
 window.ui-liquid-glass.scheme-light .workspace-tabs button.tab-btn {
-    color: #334155;
+    color: #111827;
 }
 
 window.ui-liquid-glass.scheme-light .workspace-tabs button.tab-btn:hover {
@@ -565,8 +579,8 @@ window.ui-liquid-glass.scheme-dark .settings-segmented button.seg-btn:checked {
 window.ui-liquid-glass.scheme-light .settings-segmented button.seg-btn {
     background-color: #eef2f7;
     background-image: none;
-    border: 1px solid rgba(15, 23, 42, 0.22);
-    color: #334155;
+    border: 1px solid rgba(15, 23, 42, 0.24);
+    color: #0b0e14;
     box-shadow: none;
 }
 
@@ -727,8 +741,10 @@ window.ui-breeze.scheme-light .pairings-list row:selected {
     color: #ffffff;
 }
 
-window.ui-breeze.scheme-light .pairings-list row:selected .dim-label {
-    color: rgba(255, 255, 255, 0.90);
+window.ui-breeze.scheme-light .pairings-list row:selected .dim-label,
+window.ui-breeze.scheme-light .pairings-list row:selected .dimmed {
+    color: rgba(255, 255, 255, 0.94);
+    opacity: 1;
 }
 
 window.ui-breeze .workspace-card {
@@ -936,7 +952,7 @@ window.ui-breeze .workspace-tabs button.tab-btn {
 }
 
 window.ui-breeze.scheme-light .workspace-tabs button.tab-btn {
-    color: #232629;
+    color: #0b0e14;
 }
 
 window.ui-breeze.scheme-dark .workspace-tabs button.tab-btn:hover {
@@ -982,7 +998,7 @@ window.ui-breeze.scheme-light .settings-segmented button.seg-btn {
     background-color: #f0f2f4;
     background-image: none;
     border: 1px solid #aeb6be;
-    color: #232629;
+    color: #0b0e14;
     box-shadow: none;
 }
 
