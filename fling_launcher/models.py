@@ -10,6 +10,11 @@ import uuid
 
 GameKind = Literal["steam", "custom"]
 RunnerKind = Literal["proton_runinprefix", "protontricks", "proton_direct", "umu", "wine"]
+ColorScheme = Literal["system", "light", "dark"]
+UiStyle = Literal["liquid_glass", "breeze"]
+
+VALID_COLOR_SCHEMES: tuple[ColorScheme, ...] = ("system", "light", "dark")
+VALID_UI_STYLES: tuple[UiStyle, ...] = ("liquid_glass", "breeze")
 
 
 @dataclass
@@ -185,4 +190,48 @@ class LaunchProfile:
             use_bwrap=bool(data.get("use_bwrap", False)),
             stage_trainer_in_home=bool(data.get("stage_trainer_in_home", True)),
             extra_env=dict(data.get("extra_env") or {}),
+        )
+
+
+@dataclass
+class AppSettings:
+    """Persistent application-wide UI and launch default settings."""
+
+    color_scheme: ColorScheme = "system"
+    ui_style: UiStyle = "liquid_glass"
+    default_launch_delay_seconds: int = 5
+    default_auto_close_trainer: bool = False
+    default_stage_trainer_in_home: bool = True
+
+    def to_dict(self) -> dict:
+        return {
+            "color_scheme": self.color_scheme,
+            "ui_style": self.ui_style,
+            "default_launch_delay_seconds": self.default_launch_delay_seconds,
+            "default_auto_close_trainer": self.default_auto_close_trainer,
+            "default_stage_trainer_in_home": self.default_stage_trainer_in_home,
+        }
+
+    @classmethod
+    def from_dict(cls, data: dict) -> "AppSettings":
+        raw_scheme = str(data.get("color_scheme", "system")).lower()
+        color_scheme: ColorScheme = (
+            raw_scheme if raw_scheme in VALID_COLOR_SCHEMES else "system"  # type: ignore[assignment]
+        )
+        raw_style = str(data.get("ui_style", "liquid_glass")).lower()
+        ui_style: UiStyle = (
+            raw_style if raw_style in VALID_UI_STYLES else "liquid_glass"  # type: ignore[assignment]
+        )
+        try:
+            delay = int(data.get("default_launch_delay_seconds", 5))
+        except (TypeError, ValueError):
+            delay = 5
+        delay = max(0, min(60, delay))
+
+        return cls(
+            color_scheme=color_scheme,
+            ui_style=ui_style,
+            default_launch_delay_seconds=delay,
+            default_auto_close_trainer=bool(data.get("default_auto_close_trainer", False)),
+            default_stage_trainer_in_home=bool(data.get("default_stage_trainer_in_home", True)),
         )

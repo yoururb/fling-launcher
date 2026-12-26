@@ -7,7 +7,7 @@ from pathlib import Path
 import unittest
 import tempfile
 
-from fling_launcher.models import LaunchProfile, ProtonInstallation, SteamGame
+from fling_launcher.models import AppSettings, LaunchProfile, ProtonInstallation, SteamGame
 from fling_launcher.runner import (
     LiveWineserver,
     _LAUNCHING_TRAINERS,
@@ -26,7 +26,7 @@ from fling_launcher.steam import (
     parse_text_vdf,
     resolve_proton_for_game,
 )
-from fling_launcher.store import ProfileStore
+from fling_launcher.store import ProfileStore, SettingsStore
 from fling_launcher.trainers import (
     find_best_matching_games,
     inspect_trainer_path,
@@ -309,6 +309,52 @@ class TestRunnerAndWrapper(unittest.TestCase):
             finally:
                 proc.terminate()
                 proc.wait(timeout=5)
+
+
+class TestAppSettingsStore(unittest.TestCase):
+    def test_settings_defaults_and_persistence(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            settings_path = Path(tmp) / "settings.json"
+            store = SettingsStore(path=settings_path)
+            self.assertEqual(store.settings.color_scheme, "system")
+            self.assertEqual(store.settings.ui_style, "liquid_glass")
+            self.assertEqual(store.settings.default_launch_delay_seconds, 5)
+            self.assertFalse(store.settings.default_auto_close_trainer)
+            self.assertTrue(store.settings.default_stage_trainer_in_home)
+
+            updated = AppSettings(
+                color_scheme="dark",
+                ui_style="breeze",
+                default_launch_delay_seconds=12,
+                default_auto_close_trainer=True,
+                default_stage_trainer_in_home=False,
+            )
+            store.save(updated)
+
+            reloaded = SettingsStore(path=settings_path)
+            self.assertEqual(reloaded.settings.color_scheme, "dark")
+            self.assertEqual(reloaded.settings.ui_style, "breeze")
+            self.assertEqual(reloaded.settings.default_launch_delay_seconds, 12)
+            self.assertTrue(reloaded.settings.default_auto_close_trainer)
+            self.assertFalse(reloaded.settings.default_stage_trainer_in_home)
+
+    def test_settings_sanitizes_invalid_values_and_corrupt_json(self) -> None:
+        sanitized = AppSettings.from_dict(
+            {
+                "color_scheme": "sepia",
+                "ui_style": "unknown",
+                "default_launch_delay_seconds": 999,
+            }
+        )
+        self.assertEqual(sanitized.color_scheme, "system")
+        self.assertEqual(sanitized.ui_style, "liquid_glass")
+        self.assertEqual(sanitized.default_launch_delay_seconds, 60)
+
+        with tempfile.TemporaryDirectory() as tmp:
+            bad_path = Path(tmp) / "settings.json"
+            bad_path.write_text("{not valid json", encoding="utf-8")
+            store = SettingsStore(path=bad_path)
+            self.assertEqual(store.settings, AppSettings())
 
 
 if __name__ == "__main__":

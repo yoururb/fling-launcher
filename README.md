@@ -39,6 +39,9 @@
   - Pair any local Windows `.exe` (GOG, Epic, Lutris, DRM-free) with a trainer using **Proton**, **UMU (`umu-run`)**, or **System Wine** in a shared prefix.
 - **Optional Steam Launch Option (`fling-wrap %command%`)**
   - Add `fling-wrap %command%` to a Steam game's Launch Options to have Steam/Proton automatically co-launch the paired trainer inside Pressure Vessel via `PROTON_REMOTE_DEBUG_CMD`.
+- **Built-In Settings Tab & Theme Switcher**
+  - Live **System / Light / Dark** color scheme switching and two distinct interface styles: **Liquid Glass** (floating translucent cards and pill controls) and **Breeze** (KDE-inspired flat surfaces, 1px hairline borders, and Breeze Blue accents).
+  - Persistent defaults for new pairings stored in `~/.config/fling-launcher/settings.json`.
 
 ---
 

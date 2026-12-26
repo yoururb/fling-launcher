@@ -12,16 +12,25 @@ gi.require_version("Gtk", "4.0")
 gi.require_version("Adw", "1")
 from gi.repository import Adw, Gdk, Gio, GLib, Gtk
 
-from .. import APP_NAME
-from ..models import LaunchProfile, ProtonInstallation, SteamGame, TrainerMetadata
+from .. import APP_NAME, __version__
+from ..models import (
+    AppSettings,
+    ColorScheme,
+    LaunchProfile,
+    ProtonInstallation,
+    SteamGame,
+    TrainerMetadata,
+    UiStyle,
+)
 from ..runner import (
     DependencyInstallSession,
+    LAST_LAUNCH_LOG,
     LaunchSession,
     check_prefix_has_dotnet,
     is_trainer_already_active,
 )
 from ..steam import discover_steam_games, get_primary_steam_root
-from ..store import ProfileStore
+from ..store import DEFAULT_CONFIG_DIR, ProfileStore, SettingsStore
 from ..trainers import (
     SUPPORTED_TRAINER_EXTS,
     find_best_matching_games,
@@ -60,7 +69,11 @@ def _format_extra_env(env: dict[str, str]) -> str:
 class MainWindow(Adw.ApplicationWindow):
     """Main application window with saved profiles sidebar and pairing/launch workspace."""
 
-    def __init__(self, app: Adw.Application) -> None:
+    def __init__(
+        self,
+        app: Adw.Application,
+        settings_store: Optional[SettingsStore] = None,
+    ) -> None:
         super().__init__(application=app, title=APP_NAME)
         self.set_decorated(False)
         self.set_resizable(True)
@@ -69,6 +82,7 @@ class MainWindow(Adw.ApplicationWindow):
         self.set_size_request(760, 540)
 
         self._store = ProfileStore()
+        self._settings_store = settings_store or SettingsStore()
         self._steam_games: list[SteamGame] = []
         self._protons: list[ProtonInstallation] = []
         self._missing_libraries: list[Path] = []
@@ -79,6 +93,7 @@ class MainWindow(Adw.ApplicationWindow):
         self._session: Optional[LaunchSession] = None
         self._deps_session: Optional[DependencyInstallSession] = None
         self._updating_ui = False
+        self._active_tab = "launcher"
 
         self._toast_overlay = Adw.ToastOverlay()
         self.set_content(self._toast_overlay)
@@ -103,6 +118,11 @@ class MainWindow(Adw.ApplicationWindow):
         self._build_content()
         self._setup_drag_and_drop()
 
+        # Apply saved appearance (UI style + dark/light class)
+        style_manager = Adw.StyleManager.get_default()
+        self.apply_appearance(self._settings_store.settings, is_dark=style_manager.get_dark())
+        self._sync_settings_ui()
+
         # Load Steam games & Proton installations
         self._refresh_steam_data(silent=True)
         self._refresh_sidebar()
@@ -111,6 +131,22 @@ class MainWindow(Adw.ApplicationWindow):
             self._load_profile(self._store.profiles[0])
         else:
             self._new_profile()
+
+    def apply_appearance(self, settings: AppSettings, is_dark: bool) -> None:
+        """Apply UI style (Liquid Glass / Breeze) and color-scheme CSS classes."""
+        self.remove_css_class("ui-liquid-glass")
+        self.remove_css_class("ui-breeze")
+        self.add_css_class("ui-breeze" if settings.ui_style == "breeze" else "ui-liquid-glass")
+
+        self.remove_css_class("scheme-dark")
+        self.remove_css_class("scheme-light")
+        self.add_css_class("scheme-dark" if is_dark else "scheme-light")
+
+        margin = 0 if settings.ui_style == "breeze" else 6
+        self._shell_paned.set_margin_top(margin)
+        self._shell_paned.set_margin_bottom(margin)
+        self._shell_paned.set_margin_start(margin)
+        self._shell_paned.set_margin_end(margin)
 
     # ------------------------------------------------------------------
     # Standalone Pairings Liquid Glass Card
@@ -230,6 +266,33 @@ class MainWindow(Adw.ApplicationWindow):
 
         header_box.append(title_col)
 
+        # Workspace Tab Switcher (Launcher | Settings)
+        tabs_box = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=2)
+        tabs_box.add_css_class("workspace-tabs")
+        tabs_box.set_valign(Gtk.Align.CENTER)
+
+        self._launcher_tab_btn = Gtk.ToggleButton()
+        launcher_tab_content = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=6)
+        launcher_tab_content.append(Gtk.Image.new_from_icon_name("input-gaming-symbolic"))
+        launcher_tab_content.append(Gtk.Label(label="Launcher"))
+        self._launcher_tab_btn.set_child(launcher_tab_content)
+        self._launcher_tab_btn.add_css_class("tab-btn")
+        self._launcher_tab_btn.set_active(True)
+        self._launcher_tab_btn.connect("toggled", self._on_tab_toggled, "launcher")
+        tabs_box.append(self._launcher_tab_btn)
+
+        self._settings_tab_btn = Gtk.ToggleButton()
+        settings_tab_content = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=6)
+        settings_tab_content.append(Gtk.Image.new_from_icon_name("emblem-system-symbolic"))
+        settings_tab_content.append(Gtk.Label(label="Settings"))
+        self._settings_tab_btn.set_child(settings_tab_content)
+        self._settings_tab_btn.add_css_class("tab-btn")
+        self._settings_tab_btn.set_group(self._launcher_tab_btn)
+        self._settings_tab_btn.connect("toggled", self._on_tab_toggled, "settings")
+        tabs_box.append(self._settings_tab_btn)
+
+        header_box.append(tabs_box)
+
         self._delete_btn = Gtk.Button(
             icon_name="user-trash-symbolic", tooltip_text="Delete saved pairing"
         )
@@ -239,15 +302,24 @@ class MainWindow(Adw.ApplicationWindow):
         self._delete_btn.connect("clicked", self._on_delete_profile)
         header_box.append(self._delete_btn)
 
-        save_btn = Gtk.Button(label="Save Pairing")
-        save_btn.add_css_class("glass-pill-btn")
-        save_btn.set_valign(Gtk.Align.CENTER)
-        save_btn.set_tooltip_text("Save this Trainer <-> Game pairing")
-        save_btn.connect("clicked", self._on_save_profile)
-        header_box.append(save_btn)
+        self._save_btn = Gtk.Button(label="Save Pairing")
+        self._save_btn.add_css_class("glass-pill-btn")
+        self._save_btn.set_valign(Gtk.Align.CENTER)
+        self._save_btn.set_tooltip_text("Save this Trainer <-> Game pairing")
+        self._save_btn.connect("clicked", self._on_save_profile)
+        header_box.append(self._save_btn)
 
         drag_handle.set_child(header_box)
         workspace_card.append(drag_handle)
+
+        # Workspace Stack: "launcher" tab and "settings" tab
+        self._workspace_stack = Gtk.Stack()
+        self._workspace_stack.set_transition_type(Gtk.StackTransitionType.CROSSFADE)
+        self._workspace_stack.set_transition_duration(150)
+        self._workspace_stack.set_vexpand(True)
+
+        launcher_page = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=0)
+        launcher_page.set_vexpand(True)
 
         # Scrollable Preferences Content
         scrolled = Gtk.ScrolledWindow()
@@ -492,7 +564,7 @@ class MainWindow(Adw.ApplicationWindow):
 
         clamp.set_child(main_box)
         scrolled.set_child(clamp)
-        workspace_card.append(scrolled)
+        launcher_page.append(scrolled)
 
         # --- Sticky Bottom Launch Bar ---
         bottom_bar = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=10)
@@ -532,8 +604,258 @@ class MainWindow(Adw.ApplicationWindow):
         self._launch_btn.connect("clicked", self._on_launch_both)
         bottom_bar.append(self._launch_btn)
 
-        workspace_card.append(bottom_bar)
+        launcher_page.append(bottom_bar)
+        self._workspace_stack.add_named(launcher_page, "launcher")
+        self._workspace_stack.add_named(self._build_settings_page(), "settings")
+        self._workspace_stack.set_visible_child_name("launcher")
+
+        workspace_card.append(self._workspace_stack)
         self._shell_paned.set_end_child(workspace_card)
+
+    def _build_settings_page(self) -> Gtk.Widget:
+        """Build the Application Settings tab (Appearance, Defaults, Storage & About)."""
+        scrolled = Gtk.ScrolledWindow()
+        scrolled.set_vexpand(True)
+        scrolled.set_policy(Gtk.PolicyType.NEVER, Gtk.PolicyType.AUTOMATIC)
+
+        clamp = Adw.Clamp()
+        clamp.set_maximum_size(820)
+        clamp.set_tightening_threshold(600)
+
+        box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=20)
+        box.set_margin_top(18)
+        box.set_margin_bottom(24)
+        box.set_margin_start(18)
+        box.set_margin_end(18)
+
+        # --- Appearance Group ---
+        appearance_group = Adw.PreferencesGroup(
+            title="Appearance",
+            description="Customize the color scheme and interface style. Changes take effect immediately.",
+        )
+
+        # Color Scheme (System | Light | Dark)
+        scheme_row = Adw.ActionRow(
+            title="Color Scheme",
+            subtitle="Choose between following your desktop theme, Light mode, or Dark mode",
+        )
+        scheme_row.add_prefix(Gtk.Image.new_from_icon_name("weather-clear-night-symbolic"))
+
+        scheme_box = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=0)
+        scheme_box.add_css_class("linked")
+        scheme_box.add_css_class("settings-segmented")
+        scheme_box.set_valign(Gtk.Align.CENTER)
+
+        self._scheme_buttons: dict[ColorScheme, Gtk.ToggleButton] = {}
+        first_scheme_btn: Optional[Gtk.ToggleButton] = None
+        for code, label in (("system", "System"), ("light", "Light"), ("dark", "Dark")):
+            btn = Gtk.ToggleButton(label=label)
+            if first_scheme_btn is None:
+                first_scheme_btn = btn
+            else:
+                btn.set_group(first_scheme_btn)
+            btn.connect("toggled", self._on_color_scheme_toggled, code)
+            scheme_box.append(btn)
+            self._scheme_buttons[code] = btn  # type: ignore[index]
+
+        scheme_row.add_suffix(scheme_box)
+        appearance_group.add(scheme_row)
+
+        # UI Style (Liquid Glass | Breeze)
+        style_row = Adw.ActionRow(
+            title="Interface Style",
+            subtitle="Liquid Glass uses floating translucent cards; Breeze uses KDE-inspired flat surfaces, 1px hairline borders, and Breeze Blue accents",
+        )
+        style_row.add_prefix(Gtk.Image.new_from_icon_name("preferences-desktop-theme-symbolic"))
+
+        style_box = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=0)
+        style_box.add_css_class("linked")
+        style_box.add_css_class("settings-segmented")
+        style_box.set_valign(Gtk.Align.CENTER)
+
+        self._style_buttons: dict[UiStyle, Gtk.ToggleButton] = {}
+        first_style_btn: Optional[Gtk.ToggleButton] = None
+        for code, label in (("liquid_glass", "Liquid Glass"), ("breeze", "Breeze")):
+            btn = Gtk.ToggleButton(label=label)
+            if first_style_btn is None:
+                first_style_btn = btn
+            else:
+                btn.set_group(first_style_btn)
+            btn.connect("toggled", self._on_ui_style_toggled, code)
+            style_box.append(btn)
+            self._style_buttons[code] = btn  # type: ignore[index]
+
+        style_row.add_suffix(style_box)
+        appearance_group.add(style_row)
+
+        box.append(appearance_group)
+
+        # --- Default Launch Settings Group ---
+        defaults_group = Adw.PreferencesGroup(
+            title="New Pairing Defaults",
+            description="Default launch options applied whenever you create a new trainer pairing.",
+        )
+
+        self._default_delay_row = Adw.SpinRow.new_with_range(0, 60, 1)
+        self._default_delay_row.set_title("Default Trainer Startup Delay (seconds)")
+        self._default_delay_row.set_subtitle(
+            "Seconds to wait after a game's Proton prefix starts before launching the trainer"
+        )
+        self._default_delay_row.connect("notify::value", self._on_default_delay_changed)
+        defaults_group.add(self._default_delay_row)
+
+        self._default_autoclose_row = Adw.SwitchRow(
+            title="Close Trainer When Game Exits by Default",
+            subtitle="Automatically enable trainer auto-close for newly created pairings",
+        )
+        self._default_autoclose_row.connect("notify::active", self._on_default_autoclose_changed)
+        defaults_group.add(self._default_autoclose_row)
+
+        self._default_stage_row = Adw.SwitchRow(
+            title="Stage Trainers Inside $HOME by Default",
+            subtitle="Copy trainers located outside $HOME into ~/.local/share/fling-launcher for Steam Pressure Vessel access",
+        )
+        self._default_stage_row.connect("notify::active", self._on_default_stage_changed)
+        defaults_group.add(self._default_stage_row)
+
+        box.append(defaults_group)
+
+        # --- Storage & About Group ---
+        storage_group = Adw.PreferencesGroup(
+            title="Storage &amp; About",
+            description="Local directories used for saved pairings, settings, extracted trainers, and launch logs.",
+        )
+
+        cfg_row = Adw.ActionRow(
+            title="Configuration &amp; Pairings",
+            subtitle=GLib.markup_escape_text(str(DEFAULT_CONFIG_DIR)),
+        )
+        open_cfg_btn = Gtk.Button(label="Open Folder")
+        open_cfg_btn.set_valign(Gtk.Align.CENTER)
+        open_cfg_btn.add_css_class("glass-pill-btn")
+        open_cfg_btn.connect("clicked", lambda *_: self._open_directory(DEFAULT_CONFIG_DIR))
+        cfg_row.add_suffix(open_cfg_btn)
+        storage_group.add(cfg_row)
+
+        data_dir = LAST_LAUNCH_LOG.parent
+        data_row = Adw.ActionRow(
+            title="Extracted Trainers, Prefixes &amp; Logs",
+            subtitle=GLib.markup_escape_text(str(data_dir)),
+        )
+        open_data_btn = Gtk.Button(label="Open Folder")
+        open_data_btn.set_valign(Gtk.Align.CENTER)
+        open_data_btn.add_css_class("glass-pill-btn")
+        open_data_btn.connect("clicked", lambda *_: self._open_directory(data_dir))
+        data_row.add_suffix(open_data_btn)
+        storage_group.add(data_row)
+
+        about_row = Adw.ActionRow(
+            title=APP_NAME,
+            subtitle=f"Version {__version__} • Native GTK4 / Libadwaita Linux Launcher",
+        )
+        github_btn = Gtk.LinkButton.new_with_label(
+            "https://github.com/yoururb/fling-launcher", "GitHub"
+        )
+        github_btn.set_valign(Gtk.Align.CENTER)
+        github_btn.add_css_class("flat")
+        about_row.add_suffix(github_btn)
+        storage_group.add(about_row)
+
+        box.append(storage_group)
+
+        clamp.set_child(box)
+        scrolled.set_child(clamp)
+        return scrolled
+
+    # ------------------------------------------------------------------
+    # Tab Switching & Settings Handlers
+    # ------------------------------------------------------------------
+    def _switch_tab(self, tab_name: str) -> None:
+        self._active_tab = tab_name
+        self._workspace_stack.set_visible_child_name(tab_name)
+
+        self._updating_ui = True
+        try:
+            self._launcher_tab_btn.set_active(tab_name == "launcher")
+            self._settings_tab_btn.set_active(tab_name == "settings")
+        finally:
+            self._updating_ui = False
+
+        if tab_name == "settings":
+            self._workspace_subtitle_lbl.set_text("Application Settings")
+            self._delete_btn.set_visible(False)
+            self._save_btn.set_visible(False)
+        else:
+            p = self._active_profile
+            display_title = p.game_name or p.trainer_detected_game or "New Pairing"
+            self._workspace_subtitle_lbl.set_text(display_title)
+            self._delete_btn.set_visible(self._store.get(p.id) is not None)
+            self._save_btn.set_visible(True)
+
+    def _on_tab_toggled(self, btn: Gtk.ToggleButton, tab_name: str) -> None:
+        if self._updating_ui or not btn.get_active():
+            return
+        self._switch_tab(tab_name)
+
+    def _sync_settings_ui(self) -> None:
+        s = self._settings_store.settings
+        self._updating_ui = True
+        try:
+            for code, btn in self._scheme_buttons.items():
+                btn.set_active(code == s.color_scheme)
+            for code, btn in self._style_buttons.items():
+                btn.set_active(code == s.ui_style)
+            self._default_delay_row.set_value(s.default_launch_delay_seconds)
+            self._default_autoclose_row.set_active(s.default_auto_close_trainer)
+            self._default_stage_row.set_active(s.default_stage_trainer_in_home)
+        finally:
+            self._updating_ui = False
+
+    def _apply_and_save_settings(self) -> None:
+        settings = self._settings_store.save()
+        app = self.get_application()
+        if app is not None and hasattr(app, "apply_settings"):
+            app.apply_settings(settings)
+        else:
+            style_manager = Adw.StyleManager.get_default()
+            self.apply_appearance(settings, is_dark=style_manager.get_dark())
+
+    def _on_color_scheme_toggled(self, btn: Gtk.ToggleButton, scheme: ColorScheme) -> None:
+        if self._updating_ui or not btn.get_active():
+            return
+        self._settings_store.settings.color_scheme = scheme
+        self._apply_and_save_settings()
+
+    def _on_ui_style_toggled(self, btn: Gtk.ToggleButton, ui_style: UiStyle) -> None:
+        if self._updating_ui or not btn.get_active():
+            return
+        self._settings_store.settings.ui_style = ui_style
+        self._apply_and_save_settings()
+
+    def _on_default_delay_changed(self, row: Adw.SpinRow, _pspec: object) -> None:
+        if self._updating_ui:
+            return
+        self._settings_store.settings.default_launch_delay_seconds = int(row.get_value())
+        self._settings_store.save()
+
+    def _on_default_autoclose_changed(self, row: Adw.SwitchRow, _pspec: object) -> None:
+        if self._updating_ui:
+            return
+        self._settings_store.settings.default_auto_close_trainer = row.get_active()
+        self._settings_store.save()
+
+    def _on_default_stage_changed(self, row: Adw.SwitchRow, _pspec: object) -> None:
+        if self._updating_ui:
+            return
+        self._settings_store.settings.default_stage_trainer_in_home = row.get_active()
+        self._settings_store.save()
+
+    def _open_directory(self, path: Path) -> None:
+        try:
+            path.mkdir(parents=True, exist_ok=True)
+            Gio.AppInfo.launch_default_for_uri(path.as_uri(), None)
+        except Exception as exc:
+            self._toast(f"Could not open folder: {exc}")
 
     def _setup_drag_and_drop(self) -> None:
         drop_target = Gtk.DropTarget.new(Gio.File, Gdk.DragAction.COPY)
@@ -550,6 +872,7 @@ class MainWindow(Adw.ApplicationWindow):
         if path.suffix.lower() not in SUPPORTED_TRAINER_EXTS:
             self._toast(f"Unsupported file: {path.name} (expected .exe, .zip, .rar, or .7z)")
             return False
+        self._switch_tab("launcher")
         self._load_trainer_file(path)
         return True
 
@@ -685,28 +1008,38 @@ class MainWindow(Adw.ApplicationWindow):
             self._updating_ui = False
 
     def _new_profile(self) -> None:
-        self._active_profile = LaunchProfile()
+        s = self._settings_store.settings
+        self._active_profile = LaunchProfile(
+            launch_delay_seconds=s.default_launch_delay_seconds,
+            auto_close_trainer=s.default_auto_close_trainer,
+            stage_trainer_in_home=s.default_stage_trainer_in_home,
+        )
         self._current_trainer_meta = None
         self._suggested_game = None
         self._updating_ui = True
         self._sidebar_list.unselect_all()
         self._updating_ui = False
+        self._switch_tab("launcher")
         self._sync_ui_from_profile()
 
     def _load_profile(self, profile: LaunchProfile) -> None:
         self._active_profile = LaunchProfile.from_dict(profile.to_dict())
         self._current_trainer_meta = None
         self._suggested_game = None
+        self._switch_tab("launcher")
         self._sync_ui_from_profile()
 
     def _sync_ui_from_profile(self) -> None:
         p = self._active_profile
         is_saved = self._store.get(p.id) is not None
-        self._delete_btn.set_visible(is_saved)
+        on_launcher = self._active_tab == "launcher"
+        self._delete_btn.set_visible(is_saved and on_launcher)
+        self._save_btn.set_visible(on_launcher)
 
         display_title = p.game_name or p.trainer_detected_game or "New Pairing"
         self._workspace_title_lbl.set_text(APP_NAME)
-        self._workspace_subtitle_lbl.set_text(display_title)
+        if on_launcher:
+            self._workspace_subtitle_lbl.set_text(display_title)
 
         # Trainer section
         if p.trainer_exe_path:

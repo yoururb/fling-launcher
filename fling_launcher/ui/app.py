@@ -1,4 +1,4 @@
-"""Adw.Application bootstrap and liquid-glass CSS styling for FLiNG Launcher."""
+"""Adw.Application bootstrap, theme manager, and Liquid Glass / Breeze CSS styling."""
 
 from __future__ import annotations
 
@@ -9,10 +9,14 @@ gi.require_version("Adw", "1")
 from gi.repository import Adw, Gdk, Gio, Gtk
 
 from .. import APP_ID
+from ..models import AppSettings, ColorScheme
+from ..store import SettingsStore
 from .window import MainWindow
 
 APP_CSS = """
-/* Single solid colour app background */
+/* ==========================================================================
+   Shared Layout & Badges
+   ========================================================================== */
 window.fling-window,
 window.fling-window.background,
 window.fling-window.csd,
@@ -27,143 +31,15 @@ paned.fling-paned {
     background-image: none;
 }
 
-/* Completely invisible fixed-gap drag handle between Pairings and Launcher cards (no white lines) */
-paned.fling-paned > separator,
-paned.fling-paned > separator.wide,
-paned.fling-paned > separator:hover,
-paned.fling-paned > separator.wide:hover,
-paned.fling-paned > separator:active,
-paned.fling-paned > separator.wide:active,
-paned.fling-paned > separator:backdrop,
-paned.fling-paned > separator.wide:backdrop {
-    min-width: 10px;
-    min-height: 10px;
-    background-color: transparent;
-    background-image: none;
-    border: none;
-    box-shadow: none;
-    outline: none;
-    margin: 0;
-    padding: 0;
-}
-
-/* Standalone floating Liquid Glass card for Pairings */
-.pairings-glass-card {
-    border-radius: 20px;
-    background-color: alpha(@card_bg_color, 0.56);
-    background-image: linear-gradient(
-        155deg,
-        alpha(white, 0.20) 0%,
-        alpha(white, 0.06) 30%,
-        alpha(@card_bg_color, 0.42) 65%,
-        alpha(@card_bg_color, 0.60) 100%
-    );
-    border: 1px solid alpha(white, 0.24);
-    box-shadow:
-        0 10px 26px alpha(black, 0.22),
-        inset 0 1px 1px alpha(white, 0.40),
-        inset 0 -1px 0 alpha(black, 0.14);
-}
-
-.pairings-card-header {
-    padding: 14px 14px 8px 16px;
-}
-
 .pairings-card-title {
     font-size: 17px;
     font-weight: 800;
     letter-spacing: -0.2px;
 }
 
-.pairings-search {
-    border-radius: 999px;
-    background-color: alpha(white, 0.10);
-    border: 1px solid alpha(white, 0.16);
-    box-shadow: inset 0 1px 0 alpha(white, 0.14);
-    min-height: 34px;
-}
-
-.pairings-search:focus-within {
-    background-color: alpha(white, 0.15);
-    border-color: alpha(@accent_color, 0.70);
-}
-
-.pairings-list {
-    background-color: transparent;
-}
-
-.pairings-list row {
-    border-radius: 14px;
-    margin: 2px 4px;
-    padding: 2px 4px;
-    transition: background-color 140ms ease, border-color 140ms ease;
-    border: 1px solid transparent;
-}
-
-.pairings-list row:hover {
-    background-color: alpha(white, 0.12);
-    border-color: alpha(white, 0.16);
-}
-
-.pairings-list row:selected {
-    background-color: alpha(@accent_bg_color, 0.28);
-    background-image: linear-gradient(
-        180deg,
-        alpha(white, 0.16) 0%,
-        alpha(@accent_bg_color, 0.24) 100%
-    );
-    border-color: alpha(white, 0.28);
-    box-shadow:
-        0 4px 12px alpha(black, 0.14),
-        inset 0 1px 0 alpha(white, 0.28);
-}
-
-/* Main launcher workspace card */
-.workspace-card {
-    border-radius: 20px;
-    background-color: @view_bg_color;
-    background-image: none;
-    border: 1px solid alpha(white, 0.12);
-    box-shadow: 0 8px 22px alpha(black, 0.18);
-}
-
-.workspace-header {
-    padding: 14px 18px 10px 20px;
-    border-bottom: 1px solid alpha(currentColor, 0.08);
-}
-
 .workspace-title {
     font-size: 16px;
     font-weight: 800;
-}
-
-.glass-icon-btn {
-    border-radius: 999px;
-    min-width: 32px;
-    min-height: 32px;
-    padding: 0;
-    background-color: alpha(white, 0.12);
-    border: 1px solid alpha(white, 0.20);
-    box-shadow: inset 0 1px 0 alpha(white, 0.24);
-}
-
-.glass-icon-btn:hover {
-    background-color: alpha(white, 0.20);
-}
-
-.glass-pill-btn {
-    border-radius: 999px;
-    background-color: alpha(white, 0.08);
-    border: 1px solid alpha(white, 0.16);
-}
-
-.glass-pill-btn:hover {
-    background-color: alpha(white, 0.15);
-}
-
-.workspace-card list.boxed-list {
-    border-radius: 14px;
-    background-color: @card_bg_color;
 }
 
 .pill-badge {
@@ -193,10 +69,627 @@ paned.fling-paned > separator.wide:backdrop {
     padding: 10px 16px;
     border-top: 1px solid alpha(currentColor, 0.08);
     background-color: transparent;
+}
+
+.pairings-list {
+    background-color: transparent;
+}
+
+.settings-segmented {
+    padding: 2px;
+}
+
+/* ==========================================================================
+   UI Style: Liquid Glass (Dark & Light)
+   ========================================================================== */
+window.ui-liquid-glass paned.fling-paned > separator,
+window.ui-liquid-glass paned.fling-paned > separator.wide,
+window.ui-liquid-glass paned.fling-paned > separator:hover,
+window.ui-liquid-glass paned.fling-paned > separator.wide:hover,
+window.ui-liquid-glass paned.fling-paned > separator:active,
+window.ui-liquid-glass paned.fling-paned > separator.wide:active,
+window.ui-liquid-glass paned.fling-paned > separator:backdrop,
+window.ui-liquid-glass paned.fling-paned > separator.wide:backdrop {
+    min-width: 10px;
+    min-height: 10px;
+    background-color: transparent;
+    background-image: none;
+    border: none;
+    box-shadow: none;
+    outline: none;
+    margin: 0;
+    padding: 0;
+}
+
+window.ui-liquid-glass .pairings-glass-card {
+    border-radius: 20px;
+}
+
+window.ui-liquid-glass.scheme-dark .pairings-glass-card {
+    background-color: alpha(@card_bg_color, 0.56);
+    background-image: linear-gradient(
+        155deg,
+        alpha(white, 0.20) 0%,
+        alpha(white, 0.06) 30%,
+        alpha(@card_bg_color, 0.42) 65%,
+        alpha(@card_bg_color, 0.60) 100%
+    );
+    border: 1px solid alpha(white, 0.24);
+    box-shadow:
+        0 10px 26px alpha(black, 0.22),
+        inset 0 1px 1px alpha(white, 0.40),
+        inset 0 -1px 0 alpha(black, 0.14);
+}
+
+window.ui-liquid-glass.scheme-light .pairings-glass-card {
+    background-color: alpha(white, 0.78);
+    background-image: linear-gradient(
+        155deg,
+        alpha(white, 0.96) 0%,
+        alpha(white, 0.72) 45%,
+        alpha(@card_bg_color, 0.85) 100%
+    );
+    border: 1px solid alpha(black, 0.12);
+    box-shadow:
+        0 10px 24px alpha(black, 0.09),
+        inset 0 1px 1px alpha(white, 0.95),
+        inset 0 -1px 0 alpha(black, 0.06);
+}
+
+window.ui-liquid-glass .pairings-card-header {
+    padding: 14px 14px 8px 16px;
+}
+
+window.ui-liquid-glass .pairings-search {
+    border-radius: 999px;
+    min-height: 34px;
+}
+
+window.ui-liquid-glass.scheme-dark .pairings-search {
+    background-color: alpha(white, 0.10);
+    border: 1px solid alpha(white, 0.16);
+    box-shadow: inset 0 1px 0 alpha(white, 0.14);
+}
+
+window.ui-liquid-glass.scheme-light .pairings-search {
+    background-color: alpha(black, 0.05);
+    border: 1px solid alpha(black, 0.11);
+    box-shadow: inset 0 1px 0 alpha(white, 0.80);
+}
+
+window.ui-liquid-glass .pairings-search:focus-within {
+    border-color: alpha(@accent_color, 0.72);
+}
+
+window.ui-liquid-glass .pairings-list row {
+    border-radius: 14px;
+    margin: 2px 4px;
+    padding: 2px 4px;
+    transition: background-color 140ms ease, border-color 140ms ease;
+    border: 1px solid transparent;
+}
+
+window.ui-liquid-glass.scheme-dark .pairings-list row:hover {
+    background-color: alpha(white, 0.12);
+    border-color: alpha(white, 0.16);
+}
+
+window.ui-liquid-glass.scheme-light .pairings-list row:hover {
+    background-color: alpha(black, 0.05);
+    border-color: alpha(black, 0.09);
+}
+
+window.ui-liquid-glass.scheme-dark .pairings-list row:selected {
+    background-color: alpha(@accent_bg_color, 0.28);
+    background-image: linear-gradient(
+        180deg,
+        alpha(white, 0.16) 0%,
+        alpha(@accent_bg_color, 0.24) 100%
+    );
+    border-color: alpha(white, 0.28);
+    box-shadow:
+        0 4px 12px alpha(black, 0.14),
+        inset 0 1px 0 alpha(white, 0.28);
+}
+
+window.ui-liquid-glass.scheme-light .pairings-list row:selected {
+    background-color: alpha(@accent_bg_color, 0.18);
+    background-image: linear-gradient(
+        180deg,
+        alpha(white, 0.60) 0%,
+        alpha(@accent_bg_color, 0.18) 100%
+    );
+    border-color: alpha(@accent_color, 0.36);
+    box-shadow:
+        0 3px 10px alpha(black, 0.08),
+        inset 0 1px 0 alpha(white, 0.85);
+}
+
+window.ui-liquid-glass .workspace-card {
+    border-radius: 20px;
+    background-color: @view_bg_color;
+    background-image: none;
+}
+
+window.ui-liquid-glass.scheme-dark .workspace-card {
+    border: 1px solid alpha(white, 0.12);
+    box-shadow: 0 8px 22px alpha(black, 0.18);
+}
+
+window.ui-liquid-glass.scheme-light .workspace-card {
+    border: 1px solid alpha(black, 0.10);
+    box-shadow: 0 8px 22px alpha(black, 0.08);
+}
+
+window.ui-liquid-glass .workspace-header {
+    padding: 12px 18px 10px 20px;
+    border-bottom: 1px solid alpha(currentColor, 0.08);
+}
+
+window.ui-liquid-glass .workspace-card list.boxed-list {
+    border-radius: 14px;
+    background-color: @card_bg_color;
+}
+
+window.ui-liquid-glass .launch-bar {
     border-bottom-left-radius: 20px;
     border-bottom-right-radius: 20px;
 }
+
+window.ui-liquid-glass .glass-icon-btn {
+    border-radius: 999px;
+    min-width: 32px;
+    min-height: 32px;
+    padding: 0;
+}
+
+window.ui-liquid-glass.scheme-dark .glass-icon-btn {
+    background-color: alpha(white, 0.12);
+    border: 1px solid alpha(white, 0.20);
+    box-shadow: inset 0 1px 0 alpha(white, 0.24);
+}
+
+window.ui-liquid-glass.scheme-dark .glass-icon-btn:hover {
+    background-color: alpha(white, 0.20);
+}
+
+window.ui-liquid-glass.scheme-light .glass-icon-btn {
+    background-color: alpha(black, 0.05);
+    border: 1px solid alpha(black, 0.11);
+    box-shadow: inset 0 1px 0 alpha(white, 0.80);
+}
+
+window.ui-liquid-glass.scheme-light .glass-icon-btn:hover {
+    background-color: alpha(black, 0.10);
+}
+
+window.ui-liquid-glass .glass-pill-btn {
+    border-radius: 999px;
+}
+
+window.ui-liquid-glass.scheme-dark .glass-pill-btn {
+    background-color: alpha(white, 0.08);
+    border: 1px solid alpha(white, 0.16);
+}
+
+window.ui-liquid-glass.scheme-dark .glass-pill-btn:hover {
+    background-color: alpha(white, 0.15);
+}
+
+window.ui-liquid-glass.scheme-light .glass-pill-btn {
+    background-color: alpha(black, 0.04);
+    border: 1px solid alpha(black, 0.12);
+}
+
+window.ui-liquid-glass.scheme-light .glass-pill-btn:hover {
+    background-color: alpha(black, 0.09);
+}
+
+/* Liquid Glass tab pill switcher */
+window.ui-liquid-glass .workspace-tabs {
+    border-radius: 999px;
+    padding: 3px;
+}
+
+window.ui-liquid-glass.scheme-dark .workspace-tabs {
+    background-color: alpha(white, 0.08);
+    border: 1px solid alpha(white, 0.14);
+}
+
+window.ui-liquid-glass.scheme-light .workspace-tabs {
+    background-color: alpha(black, 0.06);
+    border: 1px solid alpha(black, 0.10);
+}
+
+window.ui-liquid-glass .workspace-tabs button.tab-btn {
+    border-radius: 999px;
+    padding: 4px 14px;
+    min-height: 28px;
+    border: 1px solid transparent;
+    background-color: transparent;
+    background-image: none;
+    box-shadow: none;
+    font-weight: 600;
+}
+
+window.ui-liquid-glass.scheme-dark .workspace-tabs button.tab-btn:checked {
+    background-color: alpha(@accent_bg_color, 0.34);
+    border-color: alpha(white, 0.24);
+    box-shadow: inset 0 1px 0 alpha(white, 0.26);
+}
+
+window.ui-liquid-glass.scheme-light .workspace-tabs button.tab-btn:checked {
+    background-color: alpha(white, 0.95);
+    border-color: alpha(black, 0.12);
+    box-shadow: 0 1px 4px alpha(black, 0.10);
+}
+
+window.ui-liquid-glass .settings-segmented {
+    border-radius: 999px;
+}
+
+window.ui-liquid-glass .settings-segmented button {
+    border-radius: 999px;
+    padding: 4px 12px;
+    min-height: 28px;
+}
+
+/* ==========================================================================
+   UI Style: KDE Breeze (Dark & Light)
+   ========================================================================== */
+window.ui-breeze.scheme-dark,
+window.ui-breeze.scheme-dark.background,
+window.ui-breeze.scheme-dark.csd,
+window.ui-breeze.scheme-dark.solid-csd,
+window.ui-breeze.scheme-dark .fling-shell,
+window.ui-breeze.scheme-dark paned.fling-paned {
+    background-color: #202326;
+    color: #eff0f1;
+}
+
+window.ui-breeze.scheme-light,
+window.ui-breeze.scheme-light.background,
+window.ui-breeze.scheme-light.csd,
+window.ui-breeze.scheme-light.solid-csd,
+window.ui-breeze.scheme-light .fling-shell,
+window.ui-breeze.scheme-light paned.fling-paned {
+    background-color: #eff0f1;
+    color: #232629;
+}
+
+/* Crisp 1px Breeze split-pane divider */
+window.ui-breeze paned.fling-paned > separator,
+window.ui-breeze paned.fling-paned > separator.wide,
+window.ui-breeze paned.fling-paned > separator:hover,
+window.ui-breeze paned.fling-paned > separator.wide:hover,
+window.ui-breeze paned.fling-paned > separator:active,
+window.ui-breeze paned.fling-paned > separator.wide:active {
+    min-width: 1px;
+    min-height: 1px;
+    background-image: none;
+    border: none;
+    box-shadow: none;
+    margin: 0;
+    padding: 0;
+}
+
+window.ui-breeze.scheme-dark paned.fling-paned > separator {
+    background-color: #3b4045;
+}
+
+window.ui-breeze.scheme-light paned.fling-paned > separator {
+    background-color: #bdc3c7;
+}
+
+window.ui-breeze .pairings-glass-card {
+    border-radius: 0;
+    background-image: none;
+    border: none;
+    box-shadow: none;
+}
+
+window.ui-breeze.scheme-dark .pairings-glass-card {
+    background-color: #232629;
+}
+
+window.ui-breeze.scheme-light .pairings-glass-card {
+    background-color: #eff0f1;
+}
+
+window.ui-breeze .pairings-card-header {
+    padding: 11px 12px 10px 14px;
+}
+
+window.ui-breeze.scheme-dark .pairings-card-header {
+    background-color: #2a2e32;
+    border-bottom: 1px solid #3b4045;
+}
+
+window.ui-breeze.scheme-light .pairings-card-header {
+    background-color: #e3e5e7;
+    border-bottom: 1px solid #bdc3c7;
+}
+
+window.ui-breeze .pairings-card-title {
+    font-size: 15px;
+    font-weight: 700;
+    letter-spacing: 0;
+}
+
+window.ui-breeze .pairings-search {
+    border-radius: 5px;
+    min-height: 32px;
+    box-shadow: none;
+    background-image: none;
+}
+
+window.ui-breeze.scheme-dark .pairings-search {
+    background-color: #1b1e20;
+    border: 1px solid #4d5359;
+    color: #eff0f1;
+}
+
+window.ui-breeze.scheme-light .pairings-search {
+    background-color: #fcfcfc;
+    border: 1px solid #bdc3c7;
+    color: #232629;
+}
+
+window.ui-breeze .pairings-search:focus-within {
+    border-color: #3daee9;
+}
+
+window.ui-breeze .pairings-list row {
+    border-radius: 5px;
+    margin: 1px 0;
+    padding: 2px 4px;
+    border: 1px solid transparent;
+    background-image: none;
+    box-shadow: none;
+    transition: background-color 110ms ease, border-color 110ms ease;
+}
+
+window.ui-breeze.scheme-dark .pairings-list row:hover {
+    background-color: rgba(61, 174, 233, 0.10);
+    border-color: rgba(61, 174, 233, 0.35);
+}
+
+window.ui-breeze.scheme-light .pairings-list row:hover {
+    background-color: rgba(61, 174, 233, 0.12);
+    border-color: rgba(61, 174, 233, 0.45);
+}
+
+window.ui-breeze.scheme-dark .pairings-list row:selected {
+    background-color: rgba(61, 174, 233, 0.24);
+    border-color: #3daee9;
+    color: #eff0f1;
+}
+
+window.ui-breeze.scheme-light .pairings-list row:selected {
+    background-color: rgba(61, 174, 233, 0.22);
+    border-color: #3daee9;
+    color: #232629;
+}
+
+window.ui-breeze .workspace-card {
+    border-radius: 0;
+    background-image: none;
+    border: none;
+    box-shadow: none;
+}
+
+window.ui-breeze.scheme-dark .workspace-card {
+    background-color: #1b1e20;
+}
+
+window.ui-breeze.scheme-light .workspace-card {
+    background-color: #fcfcfc;
+}
+
+window.ui-breeze .workspace-header {
+    padding: 10px 16px 9px 18px;
+}
+
+window.ui-breeze.scheme-dark .workspace-header {
+    background-color: #2a2e32;
+    border-bottom: 1px solid #3b4045;
+}
+
+window.ui-breeze.scheme-light .workspace-header {
+    background-color: #e3e5e7;
+    border-bottom: 1px solid #bdc3c7;
+}
+
+window.ui-breeze .workspace-title {
+    font-size: 15px;
+    font-weight: 700;
+}
+
+window.ui-breeze .workspace-card list.boxed-list {
+    border-radius: 6px;
+    box-shadow: none;
+}
+
+window.ui-breeze.scheme-dark .workspace-card list.boxed-list {
+    background-color: #232629;
+    border: 1px solid #3b4045;
+}
+
+window.ui-breeze.scheme-light .workspace-card list.boxed-list {
+    background-color: #ffffff;
+    border: 1px solid #c9cdd0;
+}
+
+window.ui-breeze .workspace-card list.boxed-list > row {
+    border-radius: 0;
+}
+
+/* Breeze buttons: crisp 5px corners and signature #3daee9 hover border */
+window.ui-breeze .glass-icon-btn {
+    border-radius: 5px;
+    min-width: 30px;
+    min-height: 30px;
+    padding: 0;
+    background-image: none;
+    box-shadow: none;
+}
+
+window.ui-breeze.scheme-dark .glass-icon-btn,
+window.ui-breeze.scheme-dark .glass-pill-btn {
+    background-color: #31363b;
+    border: 1px solid #4d5359;
+    color: #eff0f1;
+    border-radius: 5px;
+    background-image: none;
+    box-shadow: none;
+}
+
+window.ui-breeze.scheme-light .glass-icon-btn,
+window.ui-breeze.scheme-light .glass-pill-btn {
+    background-color: #fcfcfc;
+    border: 1px solid #bdc3c7;
+    color: #232629;
+    border-radius: 5px;
+    background-image: none;
+    box-shadow: none;
+}
+
+window.ui-breeze .glass-icon-btn:hover,
+window.ui-breeze .glass-pill-btn:hover {
+    border-color: #3daee9;
+}
+
+window.ui-breeze.scheme-dark .glass-icon-btn:hover,
+window.ui-breeze.scheme-dark .glass-pill-btn:hover {
+    background-color: #383e44;
+}
+
+window.ui-breeze.scheme-light .glass-icon-btn:hover,
+window.ui-breeze.scheme-light .glass-pill-btn:hover {
+    background-color: #eef7fc;
+}
+
+window.ui-breeze button.pill {
+    border-radius: 5px;
+}
+
+window.ui-breeze button.suggested-action {
+    border-radius: 5px;
+    background-color: #3daee9;
+    background-image: none;
+    border: 1px solid #2980b9;
+    color: #ffffff;
+    font-weight: 600;
+    box-shadow: none;
+}
+
+window.ui-breeze button.suggested-action:hover {
+    background-color: #54b9ee;
+    border-color: #3daee9;
+}
+
+window.ui-breeze button.suggested-action:disabled {
+    opacity: 0.48;
+}
+
+window.ui-breeze .pill-badge {
+    border-radius: 4px;
+    padding: 2px 8px;
+}
+
+window.ui-breeze.scheme-dark .accent-badge {
+    background-color: rgba(61, 174, 233, 0.22);
+    color: #6cc5f2;
+    border: 1px solid rgba(61, 174, 233, 0.45);
+}
+
+window.ui-breeze.scheme-light .accent-badge {
+    background-color: rgba(61, 174, 233, 0.16);
+    color: #1b6d9c;
+    border: 1px solid rgba(41, 128, 185, 0.40);
+}
+
+/* Breeze Tab Switcher with signature bottom accent bar */
+window.ui-breeze .workspace-tabs {
+    border-radius: 5px;
+    padding: 0;
+    background-color: transparent;
+    border: none;
+}
+
+window.ui-breeze .workspace-tabs button.tab-btn {
+    border-radius: 4px 4px 0 0;
+    padding: 5px 14px;
+    min-height: 30px;
+    border: none;
+    border-bottom: 2px solid transparent;
+    background-color: transparent;
+    background-image: none;
+    box-shadow: none;
+    font-weight: 600;
+}
+
+window.ui-breeze.scheme-dark .workspace-tabs button.tab-btn:hover {
+    background-color: rgba(61, 174, 233, 0.10);
+}
+
+window.ui-breeze.scheme-light .workspace-tabs button.tab-btn:hover {
+    background-color: rgba(61, 174, 233, 0.12);
+}
+
+window.ui-breeze.scheme-dark .workspace-tabs button.tab-btn:checked {
+    background-color: rgba(61, 174, 233, 0.16);
+    border-bottom: 2px solid #3daee9;
+    color: #6cc5f2;
+}
+
+window.ui-breeze.scheme-light .workspace-tabs button.tab-btn:checked {
+    background-color: rgba(61, 174, 233, 0.14);
+    border-bottom: 2px solid #2980b9;
+    color: #1b6d9c;
+}
+
+window.ui-breeze .settings-segmented button {
+    border-radius: 4px;
+    padding: 4px 12px;
+    min-height: 28px;
+}
+
+window.ui-breeze.scheme-dark .settings-segmented button:checked {
+    background-color: rgba(61, 174, 233, 0.24);
+    border-color: #3daee9;
+    color: #eff0f1;
+}
+
+window.ui-breeze.scheme-light .settings-segmented button:checked {
+    background-color: rgba(61, 174, 233, 0.20);
+    border-color: #2980b9;
+    color: #1b6d9c;
+}
+
+window.ui-breeze .launch-bar {
+    border-radius: 0;
+}
+
+window.ui-breeze.scheme-dark .launch-bar {
+    background-color: #2a2e32;
+    border-top: 1px solid #3b4045;
+}
+
+window.ui-breeze.scheme-light .launch-bar {
+    background-color: #e3e5e7;
+    border-top: 1px solid #bdc3c7;
+}
 """
+
+
+def color_scheme_to_adw(scheme: ColorScheme) -> Adw.ColorScheme:
+    """Map an AppSettings color_scheme string to Libadwaita's Adw.ColorScheme."""
+    if scheme == "light":
+        return Adw.ColorScheme.FORCE_LIGHT
+    if scheme == "dark":
+        return Adw.ColorScheme.FORCE_DARK
+    return Adw.ColorScheme.DEFAULT
 
 
 class FlingLauncherApp(Adw.Application):
@@ -208,6 +701,25 @@ class FlingLauncherApp(Adw.Application):
             flags=Gio.ApplicationFlags.DEFAULT_FLAGS,
         )
         self._window: MainWindow | None = None
+        self._settings_store = SettingsStore()
+
+    @property
+    def settings_store(self) -> SettingsStore:
+        return self._settings_store
+
+    def apply_settings(self, settings: AppSettings) -> None:
+        """Apply color scheme and UI style immediately across the running application."""
+        style_manager = Adw.StyleManager.get_default()
+        style_manager.set_color_scheme(color_scheme_to_adw(settings.color_scheme))
+        if self._window is not None:
+            self._window.apply_appearance(settings, is_dark=style_manager.get_dark())
+
+    def _on_style_manager_dark_changed(self, style_manager: Adw.StyleManager, _pspec: object) -> None:
+        if self._window is not None:
+            self._window.apply_appearance(
+                self._settings_store.settings,
+                is_dark=style_manager.get_dark(),
+            )
 
     def do_startup(self) -> None:
         Adw.Application.do_startup(self)
@@ -218,10 +730,16 @@ class FlingLauncherApp(Adw.Application):
             Gtk.StyleContext.add_provider_for_display(
                 display, provider, Gtk.STYLE_PROVIDER_PRIORITY_USER + 1
             )
+        style_manager = Adw.StyleManager.get_default()
+        style_manager.connect("notify::dark", self._on_style_manager_dark_changed)
+        style_manager.set_color_scheme(
+            color_scheme_to_adw(self._settings_store.settings.color_scheme)
+        )
 
     def do_activate(self) -> None:
         if self._window is None:
-            self._window = MainWindow(self)
+            self._window = MainWindow(self, settings_store=self._settings_store)
+            self.apply_settings(self._settings_store.settings)
         self._window.present()
 
 

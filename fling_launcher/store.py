@@ -1,4 +1,4 @@
-"""Persistent profile storage (~/.config/fling-launcher/profiles.json)."""
+"""Persistent profile and application settings storage (~/.config/fling-launcher/)."""
 
 from __future__ import annotations
 
@@ -6,10 +6,11 @@ import json
 from pathlib import Path
 from typing import Optional
 
-from .models import LaunchProfile
+from .models import AppSettings, LaunchProfile
 
 DEFAULT_CONFIG_DIR = Path.home() / ".config/fling-launcher"
 DEFAULT_PROFILES_FILE = DEFAULT_CONFIG_DIR / "profiles.json"
+DEFAULT_SETTINGS_FILE = DEFAULT_CONFIG_DIR / "settings.json"
 
 
 class ProfileStore:
@@ -75,3 +76,38 @@ class ProfileStore:
             if p.game_kind == "steam" and p.steam_appid == appid:
                 return p
         return None
+
+
+class SettingsStore:
+    """Loads and saves application-wide preferences (theme, UI style, launch defaults)."""
+
+    def __init__(self, path: Path = DEFAULT_SETTINGS_FILE) -> None:
+        self.path = path
+        self.settings: AppSettings = AppSettings()
+        self.load()
+
+    def load(self) -> AppSettings:
+        if not self.path.is_file():
+            self.settings = AppSettings()
+            return self.settings
+        try:
+            raw = json.loads(self.path.read_text(encoding="utf-8"))
+        except (OSError, json.JSONDecodeError):
+            self.settings = AppSettings()
+            return self.settings
+
+        if isinstance(raw, dict):
+            self.settings = AppSettings.from_dict(raw)
+        else:
+            self.settings = AppSettings()
+        return self.settings
+
+    def save(self, settings: Optional[AppSettings] = None) -> AppSettings:
+        if settings is not None:
+            self.settings = settings
+        self.path.parent.mkdir(parents=True, exist_ok=True)
+        payload = {"version": 1, **self.settings.to_dict()}
+        tmp = self.path.with_suffix(".json.tmp")
+        tmp.write_text(json.dumps(payload, indent=2) + "\n", encoding="utf-8")
+        tmp.replace(self.path)
+        return self.settings
